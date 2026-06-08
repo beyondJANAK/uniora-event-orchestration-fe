@@ -1,17 +1,25 @@
-// ── API wrapper ──
+// ── API Wrappers (matches GlobalApiReq / GlobalApiRes / PaginatedRes) ──
 
 export interface GlobalApiReq<T> {
   data: T;
 }
 
 export interface GlobalApiRes<T> {
-  data: T;
+  success: boolean;
   message: string;
-  status: string;
+  data: T;
   statusCode: number;
 }
 
-// ── Auth ──
+export interface PaginatedRes<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalPages: number;
+  totalElements: number;
+}
+
+// ── Auth DTOs ──
 
 export interface AuthReq {
   username: string;
@@ -35,6 +43,12 @@ export interface RegisterReq {
   fullName: string;
   phoneNumber?: string;
   userType?: string;
+  verificationDocumentId?: number;
+}
+
+export interface LogoutReq {
+  bearerToken?: string;
+  refreshToken?: string;
 }
 
 export interface ChangePasswordReq {
@@ -43,39 +57,7 @@ export interface ChangePasswordReq {
   confirmPassword: string;
 }
 
-// ── Users ──
-
-export interface UserRes {
-  id: number;
-  username: string;
-  email: string;
-  fullName: string;
-  phoneNumber: string;
-  userType: string;
-  role: string;
-  status: number;
-  emailVerified: boolean;
-  createdDate: string;
-  verificationStatus?: string | null;
-  verificationDocumentUrl?: string | null;
-}
-
-// ── Organizer verification ──
-
-export interface OrganizerVerificationRes {
-  id: number;
-  username: string;
-  fullName: string;
-  email: string;
-  phoneNumber: string;
-  verificationStatus: string;
-  verificationDocumentUrl: string;
-  verificationNote: string | null;
-  createdDate: string;
-  verifiedDate: string | null;
-}
-
-// ── Search / Pagination ──
+// ── Admin DTOs ──
 
 export interface SearchFilter {
   searchValue?: string;
@@ -85,18 +67,73 @@ export interface SearchFilter {
   toDate?: string;
 }
 
-export interface PaginatedResponse<T> {
-  records: T[];
-  total: number;
-  current: number;
-  size: number;
+export interface OrganizersFilterReq extends SearchFilter {
+  verificationStatus?: string;
 }
 
-// ── Sidebar ──
+export interface ChangeRoleReq {
+  userId: number;
+  roleCode: string;
+}
+
+export interface ResetPasswordReq {
+  userId: number;
+  password: string;
+}
+
+export interface ToggleOrganizerApprovalReq {
+  id: number;
+  isApproved: boolean;
+  note?: string;
+}
+
+// ── Response DTOs ──
+
+export interface UserRes {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  userType: string;
+  role: string;
+  status: string;
+  emailVerified: boolean;
+  createdDate: string;
+}
+
+export interface OrganizerVerificationRes {
+  id: number;
+  username: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  verificationStatus: string;
+  verificationDocumentId: number | null;
+  verificationNote: string | null;
+  createdDate: string;
+  verifiedDate: string | null;
+  verifiedBy: string | null;
+  verifiedById: number | null;
+}
+
+// ── Enums (matching backend) ──
+
+export const USER_TYPES = [
+  "SUPER_ADMIN",
+  "EVENT_ORGANIZER",
+  "EVENT_MANAGER",
+  "CUSTOMER",
+  "VOLUNTEER",
+  "TICKET_INSPECTOR",
+] as const;
+
+export const VERIFICATION_STATUSES = ["PENDING", "VERIFIED", "REJECTED"] as const;
+
+// ── Navigation ──
 
 export interface NavItem {
   label: string;
   href: string;
   icon: string;
-  roles?: string[];
 }

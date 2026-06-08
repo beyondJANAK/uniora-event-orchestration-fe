@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { getNavForRole } from "@/lib/navigation";
+import { navigation } from "@/lib/navigation";
 import Icon from "./icon";
 
 interface Props { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean }
@@ -11,7 +11,7 @@ interface Props { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean
 export default function Sidebar({ collapsed, onToggle, mobileOpen }: Props) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const items = getNavForRole(user?.role);
+  const items = navigation;
 
   const cls = [
     "sidebar",

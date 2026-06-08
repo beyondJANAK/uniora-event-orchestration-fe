@@ -1,28 +1,21 @@
 import type {
-  GlobalApiReq,
-  GlobalApiRes,
-  AuthRes,
-  UserRes,
-  OrganizerVerificationRes,
-  PaginatedResponse,
-  SearchFilter,
+  GlobalApiReq, GlobalApiRes, PaginatedRes,
+  AuthRes, UserRes, OrganizerVerificationRes,
+  SearchFilter, OrganizersFilterReq,
+  ChangeRoleReq, ResetPasswordReq, ToggleOrganizerApprovalReq,
+  RegisterReq, LogoutReq, ChangePasswordReq,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-const AUTH_BASE = "/auth/api/v1";
-const ADMIN_BASE = "/auth/api/v1/admin";
+const AUTH  = "/auth/api/v1";
+const ADMIN = "/auth/api/v1/admin";
 
-// ── Token helpers ──
+// ════════════════════════════════════════
+//  Token helpers
+// ════════════════════════════════════════
 
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("accessToken");
-}
-
-export function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("refreshToken");
-}
+export const getAccessToken  = () => typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+export const getRefreshToken = () => typeof window !== "undefined" ? localStorage.getItem("refreshToken") : null;
 
 export function setTokens(access: string, refresh: string) {
   localStorage.setItem("accessToken", access);
@@ -35,47 +28,50 @@ export function clearTokens() {
   localStorage.removeItem("user");
 }
 
-// ── Refresh lock ──
+// ════════════════════════════════════════
+//  Refresh lock
+// ════════════════════════════════════════
 
-let isRefreshing = false;
-let refreshQueue: Array<{
-  resolve: (t: string) => void;
-  reject: (e: Error) => void;
-}> = [];
+let refreshing = false;
+let queue: Array<{ resolve: (t: string) => void; reject: (e: Error) => void }> = [];
 
 function drainQueue(err: Error | null, token: string | null) {
-  refreshQueue.forEach(({ resolve, reject }) =>
-    err ? reject(err) : resolve(token!)
-  );
-  refreshQueue = [];
+  queue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve(token!)));
+  queue = [];
 }
 
-async function refreshAccessToken(): Promise<string> {
+async function doRefresh(): Promise<string> {
   const rt = getRefreshToken();
-  if (!rt) {
-    clearTokens();
-    window.location.href = "/login";
-    throw new Error("No refresh token");
-  }
+  if (!rt) { clearTokens(); window.location.href = "/login"; throw new Error("No refresh token"); }
 
-  const res = await fetch(`${BASE_URL}${AUTH_BASE}/refresh-token`, {
+  const res = await fetch(`${BASE_URL}${AUTH}/refresh-token`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ data: { refreshToken: rt } }),
+    headers: buildHeaders(false),
+    body: JSON.stringify({ data: { refreshToken: rt } } satisfies GlobalApiReq<{ refreshToken: string }>),
   });
 
-  if (!res.ok) {
-    clearTokens();
-    window.location.href = "/login";
-    throw new Error("Session expired");
-  }
-
+  if (!res.ok) { clearTokens(); window.location.href = "/login"; throw new Error("Session expired"); }
   const json: GlobalApiRes<AuthRes> = await res.json();
   setTokens(json.data.accessToken, json.data.refreshToken);
   return json.data.accessToken;
 }
 
-// ── Core fetch ──
+// ════════════════════════════════════════
+//  Core fetch
+// ════════════════════════════════════════
+
+function buildHeaders(auth: boolean): Record<string, string> {
+  const h: Record<string, string> = {
+    "Content-Type": "application/json",
+    "URN": crypto.randomUUID(),
+    "deviceId": "WEB_ADMIN_PORTAL",
+  };
+  if (auth) {
+    const tk = getAccessToken();
+    if (tk) h["Authorization"] = `Bearer ${tk}`;
+  }
+  return h;
+}
 
 interface FetchOpts {
   method?: string;
@@ -85,180 +81,110 @@ interface FetchOpts {
 
 async function api<T>(path: string, opts: FetchOpts = {}): Promise<GlobalApiRes<T>> {
   const { method = "GET", body, auth = true } = opts;
-
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (auth) {
-    const tk = getAccessToken();
-    if (tk) headers["Authorization"] = `Bearer ${tk}`;
-  }
+  let headers = buildHeaders(auth);
 
   let res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers,
+    method, headers,
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  // 401 → try refresh once
   if (res.status === 401 && auth) {
-    if (!isRefreshing) {
-      isRefreshing = true;
+    if (!refreshing) {
+      refreshing = true;
       try {
-        const newTk = await refreshAccessToken();
+        const newTk = await doRefresh();
         drainQueue(null, newTk);
-        headers["Authorization"] = `Bearer ${newTk}`;
-        res = await fetch(`${BASE_URL}${path}`, {
-          method,
-          headers,
-          body: body ? JSON.stringify(body) : undefined,
-        });
-      } catch (err) {
-        drainQueue(err as Error, null);
-        throw err;
-      } finally {
-        isRefreshing = false;
-      }
+        headers = buildHeaders(true);
+        res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      } catch (err) { drainQueue(err as Error, null); throw err; }
+      finally { refreshing = false; }
     } else {
-      const newTk = await new Promise<string>((resolve, reject) => {
-        refreshQueue.push({ resolve, reject });
-      });
+      const newTk = await new Promise<string>((resolve, reject) => queue.push({ resolve, reject }));
+      headers = buildHeaders(true);
       headers["Authorization"] = `Bearer ${newTk}`;
-      res = await fetch(`${BASE_URL}${path}`, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     }
   }
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => null);
-    throw new Error(err?.message || `Request failed (${res.status})`);
+  const json = await res.json().catch(() => null);
+  if (!res.ok || (json && json.success === false)) {
+    throw new Error(json?.message || `Request failed (${res.status})`);
   }
-
-  return res.json();
+  return json;
 }
 
 // ════════════════════════════════════════
-//  Auth API (public endpoints)
+//  Auth API
 // ════════════════════════════════════════
 
 export const authApi = {
   login: (username: string, password: string) =>
-    api<AuthRes>(`${AUTH_BASE}/login`, {
+    api<AuthRes>(`${AUTH}/login`, {
       method: "POST",
-      body: { data: { username, password } },
+      body: { data: { username, password } } satisfies GlobalApiReq<{ username: string; password: string }>,
       auth: false,
     }),
 
-  register: (data: {
-    username: string;
-    email: string;
-    password: string;
-    fullName: string;
-    phoneNumber?: string;
-    userType?: string;
-  }) =>
-    api<number>(`${AUTH_BASE}/register`, {
+  register: (data: RegisterReq) =>
+    api<number>(`${AUTH}/register`, { method: "POST", body: { data } }),
+
+  refreshToken: (refreshToken: string) =>
+    api<AuthRes>(`${AUTH}/refresh-token`, {
       method: "POST",
-      body: { data },
-      auth: true,
+      body: { data: { refreshToken } },
+      auth: false,
     }),
 
-  logout: (refreshToken?: string) =>
-    api<string>(`${AUTH_BASE}/logout`, {
-      method: "POST",
-      body: refreshToken ? { refreshToken } : undefined,
-      auth: true,
-    }),
+  logout: () => {
+    const bearerToken = getAccessToken();
+    const refreshToken = getRefreshToken();
+    const body: LogoutReq = { bearerToken: bearerToken || undefined, refreshToken: refreshToken || undefined };
+    return api<boolean>(`${AUTH}/logout`, { method: "POST", body });
+  },
 
-  changePassword: (data: {
-    password: string;
-    newPassword: string;
-    confirmPassword: string;
-  }) =>
-    api<boolean>(`${AUTH_BASE}/change-password`, {
-      method: "POST",
-      body: { data },
-      auth: true,
-    }),
+  changePassword: (data: ChangePasswordReq) =>
+    api<boolean>(`${AUTH}/change-password`, { method: "POST", body: { data } }),
 };
 
 // ════════════════════════════════════════
-//  Admin API (protected endpoints)
+//  Admin API
 // ════════════════════════════════════════
 
 export const adminApi = {
   // ── Users ──
 
   getUsers: (filter: SearchFilter = {}) =>
-    api<UserRes[] | PaginatedResponse<UserRes>>(`${ADMIN_BASE}/users`, {
-      method: "GET",
-      body: {
-        data: {
-          searchValue: filter.searchValue || "",
-          page: filter.page || 1,
-          size: filter.size || 10,
-          fromDate: filter.fromDate || null,
-          toDate: filter.toDate || null,
-        },
-      },
+    api<PaginatedRes<UserRes>>(`${ADMIN}/users`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 10 } },
     }),
 
   getUser: (id: number) =>
-    api<UserRes>(`${ADMIN_BASE}/users/${id}`),
+    api<UserRes>(`${ADMIN}/users/${id}`),
 
-  changeRole: (id: number, role: string) =>
-    api<string>(`${ADMIN_BASE}/users/${id}/change-role`, {
-      method: "PATCH",
-      body: { role },
-    }),
+  changeRole: (data: ChangeRoleReq) =>
+    api<number>(`${ADMIN}/change-role`, { method: "PATCH", body: { data } }),
 
-  toggleStatus: (id: number, enabled: boolean) =>
-    api<string>(`${ADMIN_BASE}/users/${id}/toggle-status`, {
-      method: "PATCH",
-      body: { enabled },
-    }),
+  toggleStatus: (id: number) =>
+    api<number>(`${ADMIN}/users/${id}/toggle-status`, { method: "PATCH" }),
 
   deleteUser: (id: number) =>
-    api<string>(`${ADMIN_BASE}/users/${id}`, { method: "DELETE" }),
+    api<number>(`${ADMIN}/users/${id}`, { method: "DELETE" }),
 
-  resetPassword: (id: number, password: string) =>
-    api<string>(`${ADMIN_BASE}/users/${id}/reset-password`, {
-      method: "PATCH",
-      body: { password },
-    }),
+  resetPassword: (data: ResetPasswordReq) =>
+    api<number>(`${ADMIN}/users/reset-password`, { method: "PATCH", body: { data } }),
 
   // ── Organizer verification ──
 
-  getPendingOrganizers: (filter: SearchFilter = {}) =>
-    api<OrganizerVerificationRes[] | PaginatedResponse<OrganizerVerificationRes>>(
-      `${ADMIN_BASE}/organizers/pending`,
-      {
-        method: "GET",
-        body: {
-          data: {
-            searchValue: filter.searchValue || "",
-            page: filter.page || 1,
-            size: filter.size || 10,
-          },
-        },
-      }
-    ),
-
-  getVerificationDetails: (id: number) =>
-    api<OrganizerVerificationRes>(
-      `${ADMIN_BASE}/organizers/${id}/verification`
-    ),
-
-  approveOrganizer: (id: number, note?: string) =>
-    api<string>(`${ADMIN_BASE}/organizers/${id}/approve`, {
-      method: "PATCH",
-      body: { note: note || "" },
+  getOrganizers: (filter: OrganizersFilterReq = {}) =>
+    api<PaginatedRes<OrganizerVerificationRes>>(`${ADMIN}/organizers`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", verificationStatus: filter.verificationStatus || null, page: filter.page || 1, size: filter.size || 10 } },
     }),
 
-  rejectOrganizer: (id: number, note: string) =>
-    api<string>(`${ADMIN_BASE}/organizers/${id}/reject`, {
-      method: "PATCH",
-      body: { note },
-    }),
+  getOrganizer: (id: number) =>
+    api<OrganizerVerificationRes>(`${ADMIN}/organizers/${id}`),
+
+  toggleOrganizerApproval: (data: ToggleOrganizerApprovalReq) =>
+    api<number>(`${ADMIN}/organizers/approval`, { method: "POST", body: { data } }),
 };
