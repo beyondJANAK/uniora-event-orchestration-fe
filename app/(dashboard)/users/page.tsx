@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { adminApi, authApi } from "@/lib/api";
+import { useState, useEffect, useCallback, useRef, type ChangeEvent } from "react";
+import { adminApi, authApi, storageApi } from "@/lib/api";
 import type { UserRes, PaginatedRes, USER_TYPES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
@@ -216,15 +216,43 @@ function UserDetails({ user: u }: { user: UserRes }) {
 function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose: () => void; onSuccess: () => void }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({ username: "", email: "", password: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
-  function reset() { setForm({ username: "", email: "", password: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" }); }
+
+  function reset() {
+    setForm({ username: "", email: "", password: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
+    setDocFile(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    setDocFile(e.target.files?.[0] ?? null);
+  }
 
   async function submit() {
+    if (form.userType === "EVENT_ORGANIZER" && !docFile) {
+      toast("Verification document is required for Event Organizer", "error"); return;
+    }
     setLoading(true);
-    try { await authApi.register(form); toast("User created", "success"); reset(); onSuccess(); }
-    catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
-    finally { setLoading(false); }
+    try {
+      let verificationDocumentId: number | undefined;
+      if (form.userType === "EVENT_ORGANIZER" && docFile) {
+        const uploadRes = await storageApi.uploadVerificationDocument(docFile);
+        verificationDocumentId = uploadRes.data[0].id;
+      }
+      await authApi.register({ ...form, verificationDocumentId });
+      toast("User created", "success");
+      reset();
+      onSuccess();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed", "error");
+    } finally {
+      setLoading(false);
+    }
   }
+
+  const isOrganizer = form.userType === "EVENT_ORGANIZER";
 
   return (
     <Modal open={open} onClose={onClose} title="Create User" width="520px">
@@ -242,6 +270,29 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
           {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
         </select>
       </div>
+      {isOrganizer && (
+        <div className="form-group">
+          <label>Verification Document <span style={{ color: "var(--error)" }}>*</span></label>
+          {docFile ? (
+            <div className="file-upload-selected">
+              <Icon name="file-text" size={15} />
+              <span className="file-upload-selected__name">{docFile.name}</span>
+              <button type="button" className="file-upload-selected__remove"
+                onClick={() => { setDocFile(null); if (fileRef.current) fileRef.current.value = ""; }}>
+                <Icon name="x" size={13} />
+              </button>
+            </div>
+          ) : (
+            <label className="file-upload-label" htmlFor="cu-doc-upload" style={{ padding: "12px 16px" }}>
+              <Icon name="upload" size={16} />
+              <span style={{ fontSize: 13 }}>Click to upload document</span>
+              <input id="cu-doc-upload" ref={fileRef} type="file"
+                className="file-upload-input" accept=".pdf,.jpg,.jpeg,.png"
+                onChange={handleFileChange} />
+            </label>
+          )}
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
         <button className="btn btn--outline" onClick={onClose}>Cancel</button>
         <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`} disabled={loading || !form.username || !form.email || !form.password || !form.fullName} onClick={submit}>Create</button>

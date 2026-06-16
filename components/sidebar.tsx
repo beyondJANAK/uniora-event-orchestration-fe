@@ -11,7 +11,9 @@ interface Props { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean
 export default function Sidebar({ collapsed, onToggle, mobileOpen }: Props) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const items = navigation;
+  const items = navigation.filter(
+    (item) => !item.roles || (user && item.roles.includes(user.userType))
+  );
 
   const cls = [
     "sidebar",

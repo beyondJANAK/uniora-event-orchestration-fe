@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import Icon from "@/components/icon";
@@ -13,6 +14,12 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [registered, setRegistered] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("registered") === "1") setRegistered(true);
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -36,6 +43,13 @@ export default function LoginPage() {
           <h1>Uniora Admin</h1>
           <p>Sign in to access the admin portal</p>
         </div>
+
+        {registered && (
+          <div className="login-card__success">
+            <Icon name="check" size={16} />
+            Account created! Sign in to continue.
+          </div>
+        )}
 
         {error && (
           <div className="login-card__error">
@@ -71,6 +85,11 @@ export default function LoginPage() {
             Sign in
           </button>
         </form>
+
+        <p style={{ textAlign: "center", marginTop: 20, fontSize: 14, color: "var(--text-secondary)" }}>
+          Don&apos;t have an account?{" "}
+          <Link href="/register" style={{ color: "var(--accent)", fontWeight: 500 }}>Register</Link>
+        </p>
       </div>
     </div>
   );

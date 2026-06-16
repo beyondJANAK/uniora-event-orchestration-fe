@@ -1,20 +1,30 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { navigation } from "@/lib/navigation";
 import Sidebar from "@/components/sidebar";
 import Header from "@/components/header";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [user, loading, router]);
+    if (loading) return;
+    if (!user) { router.replace("/login"); return; }
+
+    const matchedRoute = navigation.find(
+      (item) => item.href !== "/dashboard" && pathname.startsWith(item.href)
+    );
+    if (matchedRoute?.roles && !matchedRoute.roles.includes(user.userType)) {
+      router.replace("/dashboard");
+    }
+  }, [user, loading, pathname, router]);
 
   if (loading) return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>

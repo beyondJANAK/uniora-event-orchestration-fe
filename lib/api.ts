@@ -4,11 +4,13 @@ import type {
   SearchFilter, OrganizersFilterReq,
   ChangeRoleReq, ResetPasswordReq, ToggleOrganizerApprovalReq,
   RegisterReq, LogoutReq, ChangePasswordReq,
+  FileUploadRes,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-const AUTH  = "/auth/api/v1";
-const ADMIN = "/auth/api/v1/admin";
+const AUTH     = "/auth/api/v1";
+const ADMIN    = "/auth/api/v1/admin";
+const DOCUMENT = "/document/api/v1/files";
 
 // ════════════════════════════════════════
 //  Token helpers
@@ -187,4 +189,53 @@ export const adminApi = {
 
   toggleOrganizerApproval: (data: ToggleOrganizerApprovalReq) =>
     api<number>(`${ADMIN}/organizers/approval`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Storage API  (multipart/form-data — NOT wrapped in GlobalApiReq)
+// ════════════════════════════════════════
+
+export const storageApi = {
+  uploadVerificationDocument: async (file: File): Promise<GlobalApiRes<FileUploadRes[]>> => {
+    const formData = new FormData();
+    formData.append("files", file);
+    formData.append("type", "DOCUMENT");
+
+    const headers: Record<string, string> = {
+      URN: crypto.randomUUID(),
+      deviceId: "WEB_ADMIN_PORTAL",
+    };
+    const token = getAccessToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(`${BASE_URL}${DOCUMENT}/upload`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || (json && json.success === false)) {
+      throw new Error(json?.message || `Upload failed (${res.status})`);
+    }
+    return json as GlobalApiRes<FileUploadRes[]>;
+  },
+
+  getDocumentFile: async (id: number): Promise<{ url: string; mimeType: string; filename: string }> => {
+    const token = getAccessToken();
+    const res = await fetch(`${BASE_URL}${DOCUMENT}/get-file/${id}`, {
+      headers: {
+        "URN": crypto.randomUUID(),
+        "deviceId": "WEB_ADMIN_PORTAL",
+        ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) throw new Error(`Failed to load document (${res.status})`);
+    const blob = await res.blob();
+    const mimeType = res.headers.get("content-type") || blob.type || "application/octet-stream";
+    const disposition = res.headers.get("content-disposition") || "";
+    const fnMatch = disposition.match(/filename="([^"]+)"/);
+    const filename = fnMatch?.[1] || `document-${id}`;
+    return { url: URL.createObjectURL(blob), mimeType, filename };
+  },
 };

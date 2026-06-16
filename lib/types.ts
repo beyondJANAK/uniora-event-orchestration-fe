@@ -130,10 +130,23 @@ export const USER_TYPES = [
 
 export const VERIFICATION_STATUSES = ["PENDING", "VERIFIED", "REJECTED"] as const;
 
+// ── Object Storage ──
+
+export interface FileUploadRes {
+  id: number;
+  originalName: string;
+  objectName: string;
+  extension: string;
+  sizeBytes: number;
+  mimeType: string;
+}
+
 // ── Navigation ──
 
 export interface NavItem {
   label: string;
   href: string;
   icon: string;
+  /** If defined, only users whose userType is in this list see this item */
+  roles?: string[];
 }

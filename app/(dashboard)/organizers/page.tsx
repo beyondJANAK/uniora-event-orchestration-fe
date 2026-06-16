@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { adminApi } from "@/lib/api";
-import type { OrganizerVerificationRes, PaginatedRes, VERIFICATION_STATUSES } from "@/lib/types";
+import { adminApi, storageApi } from "@/lib/api";
+import type { OrganizerVerificationRes, PaginatedRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
@@ -25,6 +25,8 @@ function fmtDate(d: string | null) {
   return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+type DocBlob = { url: string; mimeType: string; filename: string };
+
 export default function OrganizersPage() {
   const { toast } = useToast();
   const [organizers, setOrganizers] = useState<OrganizerVerificationRes[]>([]);
@@ -41,15 +43,15 @@ export default function OrganizersPage() {
   const [note, setNote] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
+  const [docBlob, setDocBlob] = useState<DocBlob | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
   const fetchOrganizers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.getOrganizers({
-        searchValue: search,
-        verificationStatus: statusFilter || undefined,
-        page,
-        size: pageSize,
-      });
+      const res = await adminApi.getOrganizers({ searchValue: search, verificationStatus: statusFilter || undefined, page, size: pageSize });
       const data = res.data as PaginatedRes<OrganizerVerificationRes>;
       setOrganizers(data.content || []);
       setTotalPages(data.totalPages || 1);
@@ -61,28 +63,45 @@ export default function OrganizersPage() {
 
   useEffect(() => { fetchOrganizers(); }, [fetchOrganizers]);
 
+  useEffect(() => {
+    const docId = detailModal?.verificationDocumentId;
+    if (!docId) { setDocBlob(null); setDocError(false); return; }
+
+    let cancelled = false;
+    setDocLoading(true);
+    setDocBlob(null);
+    setDocError(false);
+
+    storageApi.getDocumentFile(docId)
+      .then(result => { if (!cancelled) setDocBlob(result); })
+      .catch(() => { if (!cancelled) setDocError(true); })
+      .finally(() => { if (!cancelled) setDocLoading(false); });
+
+    return () => { cancelled = true; };
+  }, [detailModal?.verificationDocumentId]);
+
+  function closeDetailModal() {
+    if (docBlob) URL.revokeObjectURL(docBlob.url);
+    setDocBlob(null);
+    setDocError(false);
+    setPreviewOpen(false);
+    setDetailModal(null);
+  }
+
   const searchTimer = useRef<ReturnType<typeof setTimeout>>();
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
   }
 
-  function handleTabChange(val: string | null) {
-    setStatusFilter(val);
-    setPage(1);
-  }
+  function handleTabChange(val: string | null) { setStatusFilter(val); setPage(1); }
 
   async function handleApprovalToggle() {
     if (!actionModal) return;
     if (!actionModal.approve && !note.trim()) { toast("Rejection reason is required", "error"); return; }
-
     setActionLoading(true);
     try {
-      await adminApi.toggleOrganizerApproval({
-        id: actionModal.org.id,
-        isApproved: actionModal.approve,
-        note: note || undefined,
-      });
+      await adminApi.toggleOrganizerApproval({ id: actionModal.org.id, isApproved: actionModal.approve, note: note || undefined });
       toast(actionModal.approve ? `${actionModal.org.fullName} approved` : `${actionModal.org.fullName} rejected`, "success");
       setActionModal(null);
       setNote("");
@@ -101,11 +120,9 @@ export default function OrganizersPage() {
         </div>
       </div>
 
-      {/* Status tabs */}
       <div className="tabs">
         {STATUS_TABS.map((tab) => (
-          <button key={tab.label}
-            className={`tabs__tab ${statusFilter === tab.value ? "tabs__tab--active" : ""}`}
+          <button key={tab.label} className={`tabs__tab ${statusFilter === tab.value ? "tabs__tab--active" : ""}`}
             onClick={() => handleTabChange(tab.value)}>
             {tab.label}
           </button>
@@ -128,7 +145,9 @@ export default function OrganizersPage() {
 
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Organizer</th><th>Contact</th><th>Status</th><th>Applied</th><th>Reviewed</th><th style={{ width: 120 }}>Actions</th></tr></thead>
+            <thead>
+              <tr><th>Organizer</th><th>Contact</th><th>Status</th><th>Applied</th><th>Reviewed</th><th style={{ width: 60 }}></th></tr>
+            </thead>
             <tbody>
               {loading ? Array.from({ length: 5 }).map((_, i) => (
                 <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
@@ -163,22 +182,9 @@ export default function OrganizersPage() {
                     {o.verifiedDate ? (<><div>{fmtDate(o.verifiedDate)}</div><div style={{ fontSize: 11, color: "var(--text-tertiary)" }}>by {o.verifiedBy || "—"}</div></>) : "—"}
                   </td>
                   <td>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button className="btn btn--outline btn--sm" onClick={() => setDetailModal(o)} title="View">
-                        <Icon name="eye" size={14} />
-                      </button>
-                      {o.verificationStatus === "PENDING" && (
-                        <>
-                          <button className="btn btn--success btn--sm" onClick={() => { setActionModal({ org: o, approve: true }); setNote(""); }} title="Approve">
-                            <Icon name="check" size={14} />
-                          </button>
-                          <button className="btn btn--outline btn--sm" style={{ color: "var(--error)", borderColor: "var(--error)" }}
-                            onClick={() => { setActionModal({ org: o, approve: false }); setNote(""); }} title="Reject">
-                            <Icon name="x" size={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    <button className="btn btn--outline btn--sm" onClick={() => setDetailModal(o)} title="View details">
+                      <Icon name="eye" size={14} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -199,47 +205,123 @@ export default function OrganizersPage() {
       </div>
 
       {/* Detail Modal */}
-      <Modal open={!!detailModal} onClose={() => setDetailModal(null)} title="Organizer Details" width="540px">
+      <Modal open={!!detailModal} onClose={closeDetailModal} title="Organizer Details" width="580px">
         {detailModal && (
           <div>
-            <div style={{ display: "grid", gap: 14, marginBottom: 20 }}>
+            <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
               {([
-                ["Full Name", detailModal.fullName], ["Username", detailModal.username],
-                ["Email", detailModal.email], ["Phone", detailModal.phoneNumber || "—"],
-                ["Status", detailModal.verificationStatus], ["Applied", fmtDate(detailModal.createdDate)],
-                ["Reviewed", fmtDate(detailModal.verifiedDate)], ["Reviewed By", detailModal.verifiedBy || "—"],
-                ["Document ID", detailModal.verificationDocumentId?.toString() || "—"],
+                ["Full Name", detailModal.fullName],
+                ["Username", detailModal.username],
+                ["Email", detailModal.email],
+                ["Phone", detailModal.phoneNumber || "—"],
+                ["Status", detailModal.verificationStatus],
+                ["Applied", fmtDate(detailModal.createdDate)],
+                ["Reviewed", fmtDate(detailModal.verifiedDate)],
+                ["Reviewed By", detailModal.verifiedBy || "—"],
               ] as [string, string][]).map(([l, v]) => (
                 <div key={l} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                  <span style={{ color: "var(--text-tertiary)" }}>{l}</span><span style={{ fontWeight: 500 }}>{v}</span>
+                  <span style={{ color: "var(--text-tertiary)" }}>{l}</span>
+                  <span style={{ fontWeight: 500 }}>{v}</span>
                 </div>
               ))}
             </div>
+
+            {/* Verification Document */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>
+                Verification Document
+              </div>
+              {docLoading ? (
+                <div className="skeleton" style={{ height: 180, borderRadius: "var(--radius-sm)" }} />
+              ) : docError ? (
+                <div style={{ padding: "20px", textAlign: "center", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--error)" }}>
+                  Failed to load document
+                </div>
+              ) : docBlob ? (
+                <div className="doc-preview" onClick={() => setPreviewOpen(true)}>
+                  {docBlob.mimeType.startsWith("image/") ? (
+                    <img src={docBlob.url} alt="Verification document" className="doc-preview__media"
+                      style={{ maxHeight: 210, objectFit: "contain", background: "var(--bg-muted)" }} />
+                  ) : docBlob.mimeType === "application/pdf" ? (
+                    <iframe src={docBlob.url} className="doc-preview__media" style={{ height: 210, border: "none" }}
+                      title="Verification document" />
+                  ) : (
+                    <div className="doc-preview__file">
+                      <Icon name="file-text" size={38} />
+                      <span>{docBlob.filename}</span>
+                    </div>
+                  )}
+                  <div className="doc-preview__overlay">
+                    <span className="doc-preview__overlay-pill">
+                      <Icon name="eye" size={13} /> Preview &amp; Download
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ padding: "20px", textAlign: "center", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--text-tertiary)" }}>
+                  No verification document uploaded
+                </div>
+              )}
+            </div>
+
             {detailModal.verificationNote && (
               <div style={{ fontSize: 13, color: "var(--text-secondary)", background: "var(--bg-subtle)", padding: "10px 14px", borderRadius: "var(--radius-sm)", marginBottom: 16 }}>
                 <strong>Note:</strong> {detailModal.verificationNote}
               </div>
             )}
+
             {detailModal.verificationStatus === "PENDING" && (
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <button className="btn btn--outline" onClick={() => { setActionModal({ org: detailModal, approve: false }); setDetailModal(null); setNote(""); }}>Reject</button>
-                <button className="btn btn--success" onClick={() => { setActionModal({ org: detailModal, approve: true }); setDetailModal(null); setNote(""); }}>Approve</button>
+                <button className="btn btn--outline" style={{ color: "var(--error)", borderColor: "var(--error)" }}
+                  onClick={() => { const org = detailModal; closeDetailModal(); setActionModal({ org, approve: false }); setNote(""); }}>
+                  Reject
+                </button>
+                <button className="btn btn--success"
+                  onClick={() => { const org = detailModal; closeDetailModal(); setActionModal({ org, approve: true }); setNote(""); }}>
+                  Approve
+                </button>
               </div>
             )}
           </div>
         )}
       </Modal>
 
-      {/* Approve/Reject Modal */}
-      <Modal open={!!actionModal} onClose={() => setActionModal(null)} title={actionModal?.approve ? "Approve Organizer" : "Reject Organizer"}>
+      {/* Full Document Preview Modal */}
+      <Modal open={previewOpen} onClose={() => setPreviewOpen(false)}
+        title={docBlob?.filename || "Document Preview"} width="min(92vw, 840px)">
+        {docBlob && (
+          <div>
+            <div style={{ borderRadius: "var(--radius-sm)", overflow: "hidden", border: "1px solid var(--border)" }}>
+              {docBlob.mimeType.startsWith("image/") ? (
+                <img src={docBlob.url} alt="Document preview"
+                  style={{ width: "100%", maxHeight: "72vh", objectFit: "contain", display: "block", background: "var(--bg-subtle)" }} />
+              ) : (
+                <iframe src={docBlob.url}
+                  style={{ width: "100%", height: "72vh", border: "none", display: "block" }}
+                  title="Document preview" />
+              )}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+              <a href={docBlob.url} download={docBlob.filename} className="btn btn--primary">
+                <Icon name="download" size={16} /> Download
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Approve / Reject Modal */}
+      <Modal open={!!actionModal} onClose={() => setActionModal(null)}
+        title={actionModal?.approve ? "Approve Organizer" : "Reject Organizer"}>
         <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
           {actionModal?.approve
             ? <>Approve <strong>{actionModal.org.fullName}</strong> as an event organizer?</>
-            : <>Reject <strong>{actionModal?.org.fullName}</strong>&apos;s organizer application. A reason is required.</>}
+            : <>Reject <strong>{actionModal?.org.fullName}</strong>&apos;s application. A reason is required.</>}
         </p>
         <div className="form-group">
           <label>{actionModal?.approve ? "Note (optional)" : "Rejection Reason"}</label>
-          <textarea className="form-input" rows={3} placeholder={actionModal?.approve ? "Optional approval note…" : "Reason for rejection…"}
+          <textarea className="form-input" rows={3}
+            placeholder={actionModal?.approve ? "Optional approval note…" : "Reason for rejection…"}
             value={note} onChange={(e) => setNote(e.target.value)} style={{ resize: "vertical" }} />
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
