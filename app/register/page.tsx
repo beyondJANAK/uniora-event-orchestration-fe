@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authApi, storageApi } from "@/lib/api";
 import Icon from "@/components/icon";
+import FilePreviewModal from "@/components/file-preview-modal";
 
 const USER_TYPE_OPTIONS = [
   { value: "CUSTOMER",         label: "Customer" },
@@ -25,6 +26,7 @@ export default function RegisterPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [docFile, setDocFile] = useState<File | null>(null);
+  const [docPreviewOpen, setDocPreviewOpen] = useState(false);
   const [docUploading, setDocUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -182,13 +184,13 @@ export default function RegisterPage() {
                 Upload a business registration certificate, government ID, or other official document to verify your organizer status.
               </p>
               {docFile ? (
-                <div className="file-upload-selected">
+                <div className="file-upload-selected" style={{ cursor: "pointer" }} onClick={() => setDocPreviewOpen(true)} title="Click to preview">
                   <Icon name="file-text" size={16} />
                   <span className="file-upload-selected__name">{docFile.name}</span>
                   <span className="file-upload-selected__size">
                     ({(docFile.size / 1024).toFixed(1)} KB)
                   </span>
-                  <button type="button" className="file-upload-selected__remove" onClick={removeFile} aria-label="Remove file">
+                  <button type="button" className="file-upload-selected__remove" onClick={(e) => { e.stopPropagation(); removeFile(); }} aria-label="Remove file">
                     <Icon name="x" size={14} />
                   </button>
                 </div>
@@ -220,6 +222,7 @@ export default function RegisterPage() {
           <Link href="/login" style={{ color: "var(--accent)", fontWeight: 500 }}>Sign in</Link>
         </p>
       </div>
+      <FilePreviewModal file={docFile} open={docPreviewOpen} onClose={() => setDocPreviewOpen(false)} />
     </div>
   );
 }

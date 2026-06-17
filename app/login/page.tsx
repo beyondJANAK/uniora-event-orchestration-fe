@@ -15,10 +15,14 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [registered, setRegistered] = useState(false);
+  const [passwordReset, setPasswordReset] = useState(false);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("registered") === "1") setRegistered(true);
+    if (url.searchParams.get("passwordReset") === "1") setPasswordReset(true);
+    if (url.searchParams.get("verified") === "1") setVerified(true);
   }, []);
 
   async function handleSubmit(e: FormEvent) {
@@ -47,7 +51,21 @@ export default function LoginPage() {
         {registered && (
           <div className="login-card__success">
             <Icon name="check" size={16} />
-            Account created! Sign in to continue.
+            Account created! Check your email to verify it before signing in.
+          </div>
+        )}
+
+        {verified && (
+          <div className="login-card__success">
+            <Icon name="check" size={16} />
+            Email verified! Sign in to continue.
+          </div>
+        )}
+
+        {passwordReset && (
+          <div className="login-card__success">
+            <Icon name="check" size={16} />
+            Password updated! Sign in with your new password.
           </div>
         )}
 
@@ -78,6 +96,9 @@ export default function LoginPage() {
                 <Icon name={show ? "eye-off" : "eye"} size={18} />
               </button>
             </div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 4 }}>
+            <Link href="/forgot-password" style={{ fontSize: 13, color: "var(--accent)" }}>Forgot password?</Link>
           </div>
           <button type="submit" disabled={loading || !username || !password}
             className={`btn btn--primary btn--block ${loading ? "btn--loading" : ""}`}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, type ChangeEvent } from "react";
-import { adminApi, authApi, storageApi } from "@/lib/api";
+import { adminApi, storageApi } from "@/lib/api";
 import type { UserRes, PaginatedRes, USER_TYPES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import FilePreviewModal from "@/components/file-preview-modal";
 
 const ROLE_OPTIONS: Array<typeof USER_TYPES[number]> = [
   "SUPER_ADMIN", "EVENT_ORGANIZER", "EVENT_MANAGER", "CUSTOMER", "VOLUNTEER", "TICKET_INSPECTOR",
@@ -217,11 +218,12 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [docFile, setDocFile] = useState<File | null>(null);
+  const [docPreviewOpen, setDocPreviewOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({ username: "", email: "", password: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
+  const [form, setForm] = useState({ username: "", email: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
 
   function reset() {
-    setForm({ username: "", email: "", password: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
+    setForm({ username: "", email: "", fullName: "", phoneNumber: "", userType: "CUSTOMER" });
     setDocFile(null);
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -241,8 +243,8 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
         const uploadRes = await storageApi.uploadVerificationDocument(docFile);
         verificationDocumentId = uploadRes.data[0].id;
       }
-      await authApi.register({ ...form, verificationDocumentId });
-      toast("User created", "success");
+      await adminApi.createUser({ ...form, verificationDocumentId });
+      toast("User created — they'll receive an email to set their password", "success");
       reset();
       onSuccess();
     } catch (err) {
@@ -261,10 +263,7 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
         <div className="form-group"><label>Username</label><input className="form-input" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></div>
         <div className="form-group"><label>Email</label><input className="form-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
       </div>
-      <div className="form-row">
-        <div className="form-group"><label>Password</label><input className="form-input" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
-        <div className="form-group"><label>Phone</label><input className="form-input" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} /></div>
-      </div>
+      <div className="form-group"><label>Phone</label><input className="form-input" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} /></div>
       <div className="form-group"><label>User Type</label>
         <select className="form-select" value={form.userType} onChange={(e) => setForm({ ...form, userType: e.target.value })}>
           {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
@@ -274,11 +273,11 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
         <div className="form-group">
           <label>Verification Document <span style={{ color: "var(--error)" }}>*</span></label>
           {docFile ? (
-            <div className="file-upload-selected">
+            <div className="file-upload-selected" style={{ cursor: "pointer" }} onClick={() => setDocPreviewOpen(true)} title="Click to preview">
               <Icon name="file-text" size={15} />
               <span className="file-upload-selected__name">{docFile.name}</span>
               <button type="button" className="file-upload-selected__remove"
-                onClick={() => { setDocFile(null); if (fileRef.current) fileRef.current.value = ""; }}>
+                onClick={(e) => { e.stopPropagation(); setDocFile(null); if (fileRef.current) fileRef.current.value = ""; }}>
                 <Icon name="x" size={13} />
               </button>
             </div>
@@ -295,8 +294,9 @@ function CreateUserModal({ open, onClose, onSuccess }: { open: boolean; onClose:
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
         <button className="btn btn--outline" onClick={onClose}>Cancel</button>
-        <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`} disabled={loading || !form.username || !form.email || !form.password || !form.fullName} onClick={submit}>Create</button>
+        <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`} disabled={loading || !form.username || !form.email || !form.fullName} onClick={submit}>Create</button>
       </div>
+      <FilePreviewModal file={docFile} open={docPreviewOpen} onClose={() => setDocPreviewOpen(false)} />
     </Modal>
   );
 }

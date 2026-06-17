@@ -4,13 +4,19 @@ import type {
   SearchFilter, OrganizersFilterReq,
   ChangeRoleReq, ResetPasswordReq, ToggleOrganizerApprovalReq,
   RegisterReq, LogoutReq, ChangePasswordReq,
-  FileUploadRes,
+  ForgotPasswordReq, SetPasswordReq, ProfileUpdateReq, ProfileRes, CreateUserReq,
+  NotificationTemplateReq, NotificationTemplateFilterReq, NotificationFilterReq,
+  SendNotificationReq, NotificationTemplateRes, NotificationLogRes,
+  FileUploadRes, DropdownRes, UserDropdownFilterReq,
 } from "./types";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-const AUTH     = "/auth/api/v1";
-const ADMIN    = "/auth/api/v1/admin";
-const DOCUMENT = "/document/api/v1/files";
+const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+const AUTH       = "/auth/api/v1";
+const ADMIN      = "/auth/api/v1/admin";
+const DOCUMENT   = "/document/api/v1/files";
+const NOTIF      = "/notification/api/v1";
+const NOTIF_ADM  = "/notification/api/v1/admin/notifications";
+const NOTIF_ME   = "/notification/api/v1/notifications";
 
 // ════════════════════════════════════════
 //  Token helpers
@@ -141,11 +147,26 @@ export const authApi = {
     const bearerToken = getAccessToken();
     const refreshToken = getRefreshToken();
     const body: LogoutReq = { bearerToken: bearerToken || undefined, refreshToken: refreshToken || undefined };
-    return api<boolean>(`${AUTH}/logout`, { method: "POST", body });
+    return api<boolean>(`${AUTH}/logout`, { method: "POST", body, auth: false });
   },
 
   changePassword: (data: ChangePasswordReq) =>
     api<boolean>(`${AUTH}/change-password`, { method: "POST", body: { data } }),
+
+  forgotPassword: (data: ForgotPasswordReq) =>
+    api<null>(`${AUTH}/forgot-password`, { method: "POST", body: { data }, auth: false }),
+
+  setPassword: (data: SetPasswordReq) =>
+    api<null>(`${AUTH}/set-password`, { method: "POST", body: { data }, auth: false }),
+
+  verifyEmail: (token: string) =>
+    api<null>(`${AUTH}/verify-email?token=${encodeURIComponent(token)}`, { method: "POST", auth: false }),
+
+  updateProfile: (data: ProfileUpdateReq) =>
+    api<number>(`${AUTH}/user/profile`, { method: "PATCH", body: { data } }),
+
+  getProfile: () =>
+    api<ProfileRes>(`${AUTH}/user/profile`),
 };
 
 // ════════════════════════════════════════
@@ -189,6 +210,81 @@ export const adminApi = {
 
   toggleOrganizerApproval: (data: ToggleOrganizerApprovalReq) =>
     api<number>(`${ADMIN}/organizers/approval`, { method: "POST", body: { data } }),
+
+  createUser: (data: CreateUserReq) =>
+    api<number>(`${ADMIN}/users/create`, { method: "POST", body: { data } }),
+
+  getUsersDropdown: (filter: UserDropdownFilterReq = {}) =>
+    api<PaginatedRes<DropdownRes>>(`${ADMIN}/users/dropdown`, {
+      method: "POST",
+      body: { data: { userType: filter.userType || null, searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 20 } },
+    }),
+};
+
+// ════════════════════════════════════════
+//  Notification Template API (admin)
+// ════════════════════════════════════════
+
+export const notificationTemplateApi = {
+  create: (data: NotificationTemplateReq) =>
+    api<number>(`${NOTIF}/templates`, { method: "POST", body: { data } }),
+
+  getById: (id: number) =>
+    api<NotificationTemplateRes>(`${NOTIF}/templates/by-id`, { method: "POST", body: { data: { id } } }),
+
+  getPage: (filter: NotificationTemplateFilterReq = {}) =>
+    api<PaginatedRes<NotificationTemplateRes>>(`${NOTIF}/templates/page`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 10 } },
+    }),
+
+  getDropdown: () =>
+    api<DropdownRes[]>(`${NOTIF}/templates/dropdown`),
+
+  previewEmail: (body: string) =>
+    api<string>(`${NOTIF}/templates/preview-email`, { method: "POST", body: { data: { body } } }),
+
+  update: (data: NotificationTemplateReq) =>
+    api<number>(`${NOTIF}/templates/update`, { method: "PATCH", body: { data } }),
+
+  toggle: (id: number) =>
+    api<number>(`${NOTIF}/templates/toggle`, { method: "PATCH", body: { data: { id } } }),
+
+  delete: (id: number) =>
+    api<number>(`${NOTIF}/templates/delete`, { method: "DELETE", body: { data: { id } } }),
+};
+
+// ════════════════════════════════════════
+//  Notification Admin API
+// ════════════════════════════════════════
+
+export const notificationAdminApi = {
+  getLogs: (filter: NotificationFilterReq = {}) =>
+    api<PaginatedRes<NotificationLogRes>>(`${NOTIF_ADM}/page`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", type: filter.type || null, status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+
+  send: (data: SendNotificationReq) =>
+    api<boolean>(`${NOTIF_ADM}/send`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  My Notifications API (in-app bell)
+// ════════════════════════════════════════
+
+export const notificationApi = {
+  getMyNotifications: (filter: NotificationFilterReq = {}) =>
+    api<PaginatedRes<NotificationLogRes>>(`${NOTIF_ME}/page`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", type: filter.type || null, status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+
+  markAsRead: (id: number) =>
+    api<number>(`${NOTIF_ME}/read`, { method: "PATCH", body: { data: { id } } }),
+
+  markAllAsRead: () =>
+    api<boolean>(`${NOTIF_ME}/read-all`, { method: "PATCH" }),
 };
 
 // ════════════════════════════════════════
@@ -196,10 +292,10 @@ export const adminApi = {
 // ════════════════════════════════════════
 
 export const storageApi = {
-  uploadVerificationDocument: async (file: File): Promise<GlobalApiRes<FileUploadRes[]>> => {
+  uploadFile: async (file: File, type: "DOCUMENT" | "IMAGE" = "DOCUMENT"): Promise<GlobalApiRes<FileUploadRes[]>> => {
     const formData = new FormData();
     formData.append("files", file);
-    formData.append("type", "DOCUMENT");
+    formData.append("type", type);
 
     const headers: Record<string, string> = {
       URN: crypto.randomUUID(),
@@ -220,6 +316,10 @@ export const storageApi = {
     }
     return json as GlobalApiRes<FileUploadRes[]>;
   },
+
+  uploadVerificationDocument: (file: File) => storageApi.uploadFile(file, "DOCUMENT"),
+
+  uploadImage: (file: File) => storageApi.uploadFile(file, "IMAGE"),
 
   getDocumentFile: async (id: number): Promise<{ url: string; mimeType: string; filename: string }> => {
     const token = getAccessToken();

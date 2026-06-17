@@ -57,6 +57,40 @@ export interface ChangePasswordReq {
   confirmPassword: string;
 }
 
+export interface ForgotPasswordReq {
+  username: string;
+}
+
+export interface SetPasswordReq {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface ProfileUpdateReq {
+  fullName?: string;
+  phoneNumber?: string;
+  profileImageId?: number;
+}
+
+export interface ProfileRes {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string;
+  phoneNumber: string | null;
+  profileImageId: number | null;
+}
+
+export interface CreateUserReq {
+  username: string;
+  email: string;
+  fullName: string;
+  phoneNumber?: string;
+  userType: string;
+  verificationDocumentId?: number;
+}
+
 // ── Admin DTOs ──
 
 export interface SearchFilter {
@@ -116,6 +150,94 @@ export interface OrganizerVerificationRes {
   verifiedBy: string | null;
   verifiedById: number | null;
 }
+
+// ── Notification DTOs ──
+
+export const NOTIFICATION_TEMPLATE_NAMES = [
+  "FORGOT_PASSWORD",
+  "WELCOME_VERIFY_EMAIL",
+  "WELCOME_SET_PASSWORD",
+] as const;
+export type NotificationTemplateName = (typeof NOTIFICATION_TEMPLATE_NAMES)[number];
+
+export const NOTIFICATION_CHANNELS = ["EMAIL", "IN_APP"] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+export interface NotificationTemplateReq {
+  id?: number;
+  name: NotificationTemplateName;
+  emailSubject?: string;
+  emailBody?: string;
+  inAppBody?: string;
+  variables?: string;
+  description?: string;
+}
+
+export interface NotificationTemplateFilterReq {
+  searchValue?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface NotificationFilterReq {
+  searchValue?: string;
+  status?: string;
+  type?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface SendNotificationReq {
+  userId: number;
+  // Either templateName, or at least one custom*Body field, is required.
+  templateName?: NotificationTemplateName;
+  channels: NotificationChannel[];
+  variables?: Record<string, string>;
+  customEmailSubject?: string;
+  customEmailBody?: string;
+  customInAppBody?: string;
+}
+
+export interface NotificationTemplateRes {
+  id: number;
+  name: string;
+  emailSubject: string | null;
+  emailBody: string | null;
+  inAppBody: string | null;
+  variables: string | null;
+  description: string | null;
+  active: boolean;
+  createdDate: string;
+  modifiedDate: string;
+}
+
+export interface NotificationLogRes {
+  id: number;
+  userId: number;
+  templateName: string;
+  type: string;
+  status: string;
+  subject: string | null;
+  body: string;
+  readAt: string | null;
+  errorMessage: string | null;
+  createdDate: string;
+}
+
+export interface DropdownRes {
+  id: number;
+  name: string;
+}
+
+export interface UserDropdownFilterReq {
+  userType?: string;
+  searchValue?: string;
+  page?: number;
+  size?: number;
+}
+
+// Variables auto-filled server-side — never shown as admin-editable inputs.
+export const RESERVED_NOTIFICATION_VARIABLES = ["userName", "userEmail", "resetLink", "verifyLink", "setPasswordLink"] as const;
 
 // ── Enums (matching backend) ──
 

@@ -43,6 +43,11 @@ input,select,textarea{font-family:inherit;font-size:inherit}
 .file-upload-label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px 16px;border:2px dashed var(--border-strong);border-radius:var(--radius-sm);cursor:pointer;transition:border-color .15s var(--ease),background .15s var(--ease);color:var(--text-secondary);font-size:14px;text-align:center}
 .file-upload-label:hover{border-color:var(--accent);background:var(--accent-light)}
 .file-upload-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.rte-content:empty:before{content:attr(data-placeholder);color:var(--text-tertiary)}
+.rte-content h2{font-size:1.3em;font-weight:700;margin:0.4em 0}
+.rte-content p{margin:0 0 0.6em}
+.rte-content ul{margin:0 0 0.6em 1.2em}
+.rte-content a{color:var(--accent)}
 .file-upload-selected{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);font-size:13px}
 .file-upload-selected__name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .file-upload-selected__size{color:var(--text-tertiary);white-space:nowrap}

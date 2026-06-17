@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { navigation } from "@/lib/navigation";
 import Icon from "./icon";
+import Avatar from "./avatar";
 
 interface Props { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean }
 
@@ -60,9 +61,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen }: Props) {
       <div className="sidebar__footer">
         {!collapsed && user && (
           <div className="sidebar__user">
-            <div className="sidebar__avatar">
-              {user.fullName?.charAt(0) || "A"}
-            </div>
+            <Avatar profileImageId={user.profileImageId} fallbackText={user.fullName?.charAt(0) || "A"} className="sidebar__avatar" />
             <div className="sidebar__user-info">
               <span className="sidebar__user-name">{user.fullName}</span>
               <span className="sidebar__user-role">{user.role}</span>
