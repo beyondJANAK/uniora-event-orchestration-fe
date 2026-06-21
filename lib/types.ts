@@ -272,3 +272,450 @@ export interface NavItem {
   /** If defined, only users whose userType is in this list see this item */
   roles?: string[];
 }
+
+// ════════════════════════════════════════════════════════════════
+//  Event Management Service
+//  Note: backend booleans named isXxx (e.g. isActive, isFree) are
+//  serialized by Jackson/Lombok with the "is" prefix stripped
+//  (isActive -> "active", isFree -> "free"). These types use the
+//  real wire field names, not the Java field names.
+// ════════════════════════════════════════════════════════════════
+
+export const EVENT_STATUSES = ["DRAFT", "PUBLISHED", "SOLD_OUT", "ONGOING", "COMPLETED", "CANCELLED"] as const;
+export type EventStatusType = (typeof EVENT_STATUSES)[number];
+
+export const STAFF_STATUSES = ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE", "REMOVED", "EXPIRED"] as const;
+export type StaffStatusType = (typeof STAFF_STATUSES)[number];
+
+export const EVENT_ROLES = ["EVENT_MANAGER", "VOLUNTEER", "TICKET_INSPECTOR"] as const;
+export type EventRoleType = (typeof EVENT_ROLES)[number];
+
+export const IMAGE_TYPES = ["COVER", "GALLERY"] as const;
+export type ImageTypeType = (typeof IMAGE_TYPES)[number];
+
+// ── Master Data ──
+
+export interface MasterDataReq {
+  id?: number;
+  name: string;
+  description?: string;
+  iconName?: string;
+  colorCode?: string;
+  displayOrder?: number;
+}
+
+export interface MasterDataRes {
+  id: number;
+  name: string;
+  description: string | null;
+  iconName: string | null;
+  colorCode: string | null;
+  displayOrder: number;
+  active: boolean;
+}
+
+export interface CurrencyReq {
+  id?: number;
+  code: string;
+  name: string;
+  symbol?: string;
+  default?: boolean;
+}
+
+export interface CurrencyRes {
+  id: number;
+  code: string;
+  name: string;
+  symbol: string | null;
+  default: boolean;
+  active: boolean;
+}
+
+// ── Venues ──
+
+export interface VenueReq {
+  id?: number;
+  name: string;
+  description?: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state?: string;
+  country: string;
+  postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  totalCapacity?: number;
+  venueTypeId: number;
+  contactPhone?: string;
+  contactEmail?: string;
+  websiteUrl?: string;
+  coverImageId?: number;
+  mapImageId?: number;
+}
+
+export interface VenueRes {
+  id: number;
+  name: string;
+  description: string | null;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string | null;
+  country: string;
+  postalCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  totalCapacity: number | null;
+  venueTypeId: number | null;
+  venueTypeName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  websiteUrl: string | null;
+  coverImageId: number | null;
+  mapImageId: number | null;
+  organizerId: number;
+  active: boolean;
+  createdDate: string;
+}
+
+// ── Events ──
+
+export interface EventReq {
+  id?: number;
+  title: string;
+  shortDescription?: string;
+  description?: string;
+  eventTypeId: number;
+  categoryId: number;
+  venueId?: number;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  timezone?: string;
+  maxCapacity?: number;
+  coverImageId?: number;
+  free?: boolean;
+  public?: boolean;
+  registrationOpensAt?: string;
+  registrationClosesAt?: string;
+  cancellationPolicy?: string;
+  termsAndConditions?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  websiteUrl?: string;
+  currencyId?: number;
+  tags?: string[];
+}
+
+export interface EventRes {
+  id: number;
+  title: string;
+  slug: string;
+  shortDescription: string | null;
+  description: string | null;
+  eventTypeId: number;
+  eventTypeName: string | null;
+  categoryId: number;
+  categoryName: string | null;
+  venueId: number | null;
+  venueName: string | null;
+  organizerId: number;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  timezone: string | null;
+  status: EventStatusType;
+  maxCapacity: number | null;
+  totalBooked: number;
+  totalCheckedIn: number;
+  coverImageId: number | null;
+  featured: boolean;
+  free: boolean;
+  public: boolean;
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
+  cancellationPolicy: string | null;
+  termsAndConditions: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+  currencyId: number | null;
+  currencyCode: string | null;
+  cancellationReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  active: boolean;
+  tags: string[];
+  createdDate: string;
+}
+
+export interface EventListRes {
+  id: number;
+  title: string;
+  slug: string;
+  shortDescription: string | null;
+  eventTypeName: string | null;
+  categoryName: string | null;
+  venueName: string | null;
+  city: string | null;
+  startDate: string;
+  endDate: string;
+  status: EventStatusType;
+  coverImageId: number | null;
+  featured: boolean;
+  free: boolean;
+  totalBooked: number;
+  maxCapacity: number | null;
+  createdDate: string;
+}
+
+export interface CancelEventReq {
+  reason: string;
+}
+
+export interface MyEventsFilterReq extends SearchFilter {
+  status?: string;
+}
+
+export interface AdminEventFilterReq extends SearchFilter {
+  status?: string;
+}
+
+export interface ForceStatusChangeReq {
+  status: string;
+  reason: string;
+}
+
+// ── Ticket Types ──
+
+export interface TicketTypeReq {
+  id?: number;
+  name: string;
+  description?: string;
+  ticketCategoryId: number;
+  price: number;
+  currencyId?: number;
+  totalQuantity: number;
+  seatTypeId?: number;
+  sectionName?: string;
+  saleStartDate?: string;
+  saleEndDate?: string;
+  minPerOrder?: number;
+  maxPerOrder?: number;
+  displayOrder?: number;
+}
+
+export interface TicketTypeRes {
+  id: number;
+  eventId: number;
+  name: string;
+  description: string | null;
+  ticketCategoryId: number;
+  ticketCategoryName: string | null;
+  price: number;
+  currencyId: number | null;
+  currencyCode: string | null;
+  totalQuantity: number;
+  soldQuantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  soldOut: boolean;
+  seatTypeId: number | null;
+  seatTypeName: string | null;
+  sectionName: string | null;
+  saleStartDate: string | null;
+  saleEndDate: string | null;
+  minPerOrder: number;
+  maxPerOrder: number;
+  displayOrder: number;
+  active: boolean;
+}
+
+export interface TicketSummaryRes {
+  totalCapacity: number;
+  totalSold: number;
+  totalReserved: number;
+  totalAvailable: number;
+  breakdown: TicketTypeRes[];
+}
+
+// ── Event Images ──
+
+export interface EventImageItemReq {
+  storedObjectId: number;
+  imageType: ImageTypeType;
+  displayOrder?: number;
+  caption?: string;
+}
+
+export interface AddEventImagesReq {
+  images: EventImageItemReq[];
+}
+
+export interface ReorderImagesReq {
+  imageIds: number[];
+}
+
+export interface EventImageRes {
+  id: number;
+  eventId: number;
+  storedObjectId: number;
+  imageType: ImageTypeType;
+  displayOrder: number;
+  caption: string | null;
+  active: boolean;
+}
+
+// ── Event Schedule ──
+
+export interface EventScheduleReq {
+  id?: number;
+  title: string;
+  description?: string;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  locationDetail?: string;
+  speakerName?: string;
+  speakerTitle?: string;
+  speakerImageId?: number;
+  displayOrder?: number;
+}
+
+export interface EventScheduleRes {
+  id: number;
+  eventId: number;
+  title: string;
+  description: string | null;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  locationDetail: string | null;
+  speakerName: string | null;
+  speakerTitle: string | null;
+  speakerImageId: number | null;
+  displayOrder: number;
+  active: boolean;
+}
+
+// ── Event FAQs ──
+
+export interface EventFaqReq {
+  id?: number;
+  question: string;
+  answer: string;
+  displayOrder?: number;
+}
+
+export interface EventFaqRes {
+  id: number;
+  eventId: number;
+  question: string;
+  answer: string;
+  displayOrder: number;
+  active: boolean;
+}
+
+// ── Event Staff ──
+
+export interface EventStaffReq {
+  email: string;
+  phone?: string;
+  fullName: string;
+  eventRole: EventRoleType;
+  assignmentNote?: string;
+}
+
+export interface RemoveStaffReq {
+  reason: string;
+}
+
+export interface SearchStaffUserReq {
+  searchValue: string;
+}
+
+export interface EventStaffRes {
+  id: number;
+  eventId: number;
+  userId: number | null;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  eventRole: EventRoleType;
+  assignmentNote: string | null;
+  status: StaffStatusType;
+  assignedDate: string | null;
+  respondedAt: string | null;
+  removedAt: string | null;
+  removalReason: string | null;
+  active: boolean;
+}
+
+export interface StaffConflictRes {
+  eventTitle: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface SearchStaffUserRes {
+  found: boolean;
+  userId: number | null;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  conflicts: StaffConflictRes[];
+}
+
+export interface StaffAccessInfoRes {
+  staffId: number;
+  eventTitle: string;
+  eventStartDate: string;
+  eventEndDate: string;
+  venueName: string | null;
+  eventRole: EventRoleType;
+  fullName: string;
+  status: StaffStatusType;
+  expired: boolean;
+}
+
+// ── Event Analytics ──
+
+export interface TicketBreakdownRes {
+  ticketTypeName: string;
+  category: string | null;
+  price: number;
+  sold: number;
+  total: number;
+  revenue: number;
+}
+
+export interface StatusBreakdownRes {
+  confirmed: number;
+  cancelled: number;
+  checkedIn: number;
+}
+
+export interface EventAnalyticsSummaryRes {
+  totalCapacity: number;
+  totalBooked: number;
+  totalCheckedIn: number;
+  totalRevenue: number;
+  staffCount: number;
+  ticketBreakdown: TicketBreakdownRes[];
+  statusBreakdown: StatusBreakdownRes;
+}
+
+export interface TicketTypeCheckinRes {
+  name: string;
+  checkedIn: number;
+  total: number;
+}
+
+export interface CheckinStatsRes {
+  checkinRate: number;
+  peakHour: string | null;
+  byTicketType: TicketTypeCheckinRes[];
+}

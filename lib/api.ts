@@ -8,6 +8,14 @@ import type {
   NotificationTemplateReq, NotificationTemplateFilterReq, NotificationFilterReq,
   SendNotificationReq, NotificationTemplateRes, NotificationLogRes,
   FileUploadRes, DropdownRes, UserDropdownFilterReq,
+  MasterDataReq, MasterDataRes, CurrencyReq, CurrencyRes,
+  VenueReq, VenueRes, EventReq, EventRes, EventListRes,
+  MyEventsFilterReq, AdminEventFilterReq, ForceStatusChangeReq, CancelEventReq,
+  TicketTypeReq, TicketTypeRes, TicketSummaryRes,
+  AddEventImagesReq, EventImageRes, ReorderImagesReq,
+  EventScheduleReq, EventScheduleRes, EventFaqReq, EventFaqRes,
+  EventStaffReq, EventStaffRes, RemoveStaffReq, SearchStaffUserReq, SearchStaffUserRes,
+  StaffAccessInfoRes, EventAnalyticsSummaryRes, CheckinStatsRes,
 } from "./types";
 
 const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -17,6 +25,10 @@ const DOCUMENT   = "/document/api/v1/files";
 const NOTIF      = "/notification/api/v1";
 const NOTIF_ADM  = "/notification/api/v1/admin/notifications";
 const NOTIF_ME   = "/notification/api/v1/notifications";
+const EVENT      = "/event/api/v1";
+const EVENT_ADMIN_MASTER = "/event/api/v1/admin/master";
+const EVENT_MASTER       = "/event/api/v1/master";
+const EVENT_ADMIN_EVENTS = "/event/api/v1/admin/events";
 
 // ════════════════════════════════════════
 //  Token helpers
@@ -338,4 +350,198 @@ export const storageApi = {
     const filename = fnMatch?.[1] || `document-${id}`;
     return { url: URL.createObjectURL(blob), mimeType, filename };
   },
+};
+
+// ════════════════════════════════════════
+//  Master Data — Public read (active only, any authenticated user)
+// ════════════════════════════════════════
+
+export const masterDataApi = {
+  getEventTypes: () => api<MasterDataRes[]>(`${EVENT_MASTER}/event-types`),
+  getEventCategories: () => api<MasterDataRes[]>(`${EVENT_MASTER}/event-categories`),
+  getVenueTypes: () => api<MasterDataRes[]>(`${EVENT_MASTER}/venue-types`),
+  getSeatTypes: () => api<MasterDataRes[]>(`${EVENT_MASTER}/seat-types`),
+  getTicketCategories: () => api<MasterDataRes[]>(`${EVENT_MASTER}/ticket-categories`),
+  getCurrencies: () => api<CurrencyRes[]>(`${EVENT_MASTER}/currencies`),
+};
+
+// ════════════════════════════════════════
+//  Master Data — Admin CRUD
+// ════════════════════════════════════════
+
+function masterDataAdminGroup<T extends MasterDataReq, R extends MasterDataRes>(segment: string) {
+  return {
+    save: (data: T) => api<number>(`${EVENT_ADMIN_MASTER}/${segment}`, { method: "POST", body: { data } }),
+    toggle: (id: number) => api<number>(`${EVENT_ADMIN_MASTER}/${segment}/${id}/toggle`, { method: "PATCH" }),
+    getById: (id: number) => api<R>(`${EVENT_ADMIN_MASTER}/${segment}/${id}`),
+    list: (filter: SearchFilter = {}) =>
+      api<PaginatedRes<R>>(`${EVENT_ADMIN_MASTER}/${segment}/list`, {
+        method: "POST",
+        body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 50 } },
+      }),
+  };
+}
+
+export const adminMasterDataApi = {
+  eventTypes: masterDataAdminGroup<MasterDataReq, MasterDataRes>("event-types"),
+  eventCategories: masterDataAdminGroup<MasterDataReq, MasterDataRes>("event-categories"),
+  venueTypes: masterDataAdminGroup<MasterDataReq, MasterDataRes>("venue-types"),
+  seatTypes: masterDataAdminGroup<MasterDataReq, MasterDataRes>("seat-types"),
+  ticketCategories: masterDataAdminGroup<MasterDataReq, MasterDataRes>("ticket-categories"),
+
+  currencies: {
+    save: (data: CurrencyReq) => api<number>(`${EVENT_ADMIN_MASTER}/currencies`, { method: "POST", body: { data } }),
+    toggle: (id: number) => api<number>(`${EVENT_ADMIN_MASTER}/currencies/${id}/toggle`, { method: "PATCH" }),
+    getById: (id: number) => api<CurrencyRes>(`${EVENT_ADMIN_MASTER}/currencies/${id}`),
+    list: (filter: SearchFilter = {}) =>
+      api<PaginatedRes<CurrencyRes>>(`${EVENT_ADMIN_MASTER}/currencies/list`, {
+        method: "POST",
+        body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 50 } },
+      }),
+  },
+};
+
+// ════════════════════════════════════════
+//  Venues (organizer)
+// ════════════════════════════════════════
+
+export const venueApi = {
+  save: (data: VenueReq) => api<number>(`${EVENT}/venues`, { method: "POST", body: { data } }),
+  delete: (id: number) => api<number>(`${EVENT}/venues/${id}`, { method: "DELETE" }),
+  getById: (id: number) => api<VenueRes>(`${EVENT}/venues/${id}`),
+  getMyVenues: (filter: SearchFilter = {}) =>
+    api<PaginatedRes<VenueRes>>(`${EVENT}/venues/my-venues`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 10 } },
+    }),
+  search: (filter: SearchFilter = {}) =>
+    api<PaginatedRes<VenueRes>>(`${EVENT}/venues/search`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 20 } },
+    }),
+};
+
+// ════════════════════════════════════════
+//  Events (organizer)
+// ════════════════════════════════════════
+
+export const eventApi = {
+  save: (data: EventReq) => api<number>(`${EVENT}/events`, { method: "POST", body: { data } }),
+  delete: (id: number) => api<number>(`${EVENT}/events/${id}`, { method: "DELETE" }),
+  getById: (id: number) => api<EventRes>(`${EVENT}/events/${id}`),
+  getMyEvents: (filter: MyEventsFilterReq = {}) =>
+    api<PaginatedRes<EventListRes>>(`${EVENT}/events/my-events`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+  publish: (id: number) => api<number>(`${EVENT}/events/${id}/publish`, { method: "POST" }),
+  cancel: (id: number, data: CancelEventReq) => api<number>(`${EVENT}/events/${id}/cancel`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Ticket Types (organizer + event manager)
+// ════════════════════════════════════════
+
+export const ticketTypeApi = {
+  save: (eventId: number, data: TicketTypeReq) =>
+    api<number>(`${EVENT}/events/${eventId}/tickets`, { method: "POST", body: { data } }),
+  toggle: (eventId: number, id: number) =>
+    api<number>(`${EVENT}/events/${eventId}/tickets/${id}/toggle`, { method: "PATCH" }),
+  list: (eventId: number) => api<TicketTypeRes[]>(`${EVENT}/events/${eventId}/tickets`),
+  summary: (eventId: number) => api<TicketSummaryRes>(`${EVENT}/events/${eventId}/tickets/summary`),
+};
+
+// ════════════════════════════════════════
+//  Event Images (organizer)
+// ════════════════════════════════════════
+
+export const eventImageApi = {
+  add: (eventId: number, data: AddEventImagesReq) =>
+    api<number[]>(`${EVENT}/events/${eventId}/images`, { method: "POST", body: { data } }),
+  delete: (eventId: number, id: number) =>
+    api<number>(`${EVENT}/events/${eventId}/images/${id}`, { method: "DELETE" }),
+  reorder: (eventId: number, data: ReorderImagesReq) =>
+    api<null>(`${EVENT}/events/${eventId}/images/reorder`, { method: "PATCH", body: { data } }),
+  list: (eventId: number) => api<EventImageRes[]>(`${EVENT}/events/${eventId}/images`),
+};
+
+// ════════════════════════════════════════
+//  Event Schedule (organizer)
+// ════════════════════════════════════════
+
+export const eventScheduleApi = {
+  save: (eventId: number, data: EventScheduleReq) =>
+    api<number>(`${EVENT}/events/${eventId}/schedule`, { method: "POST", body: { data } }),
+  delete: (eventId: number, id: number) =>
+    api<number>(`${EVENT}/events/${eventId}/schedule/${id}`, { method: "DELETE" }),
+  list: (eventId: number) => api<EventScheduleRes[]>(`${EVENT}/events/${eventId}/schedule`),
+};
+
+// ════════════════════════════════════════
+//  Event FAQs (organizer)
+// ════════════════════════════════════════
+
+export const eventFaqApi = {
+  save: (eventId: number, data: EventFaqReq) =>
+    api<number>(`${EVENT}/events/${eventId}/faqs`, { method: "POST", body: { data } }),
+  delete: (eventId: number, id: number) =>
+    api<number>(`${EVENT}/events/${eventId}/faqs/${id}`, { method: "DELETE" }),
+  list: (eventId: number) => api<EventFaqRes[]>(`${EVENT}/events/${eventId}/faqs`),
+};
+
+// ════════════════════════════════════════
+//  Event Staff (organizer + event manager)
+// ════════════════════════════════════════
+
+export const eventStaffApi = {
+  add: (eventId: number, data: EventStaffReq) =>
+    api<number>(`${EVENT}/events/${eventId}/staff`, { method: "POST", body: { data } }),
+  list: (eventId: number, role?: string) =>
+    api<EventStaffRes[]>(`${EVENT}/events/${eventId}/staff${role ? `?role=${encodeURIComponent(role)}` : ""}`),
+  getById: (eventId: number, id: number) =>
+    api<EventStaffRes>(`${EVENT}/events/${eventId}/staff/${id}`),
+  remove: (eventId: number, id: number, data: RemoveStaffReq) =>
+    api<number>(`${EVENT}/events/${eventId}/staff/${id}/remove`, { method: "PATCH", body: { data } }),
+  resend: (eventId: number, id: number) =>
+    api<number>(`${EVENT}/events/${eventId}/staff/${id}/resend`, { method: "POST" }),
+  searchUser: (eventId: number, data: SearchStaffUserReq) =>
+    api<SearchStaffUserRes>(`${EVENT}/events/${eventId}/staff/search-user`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Staff Access — public, token-based (no Bearer auth)
+// ════════════════════════════════════════
+
+export const staffAccessApi = {
+  validate: (token: string) =>
+    api<StaffAccessInfoRes>(`${EVENT}/staff-access?token=${encodeURIComponent(token)}`, { auth: false }),
+  accept: (token: string) =>
+    api<number>(`${EVENT}/staff-access/accept?token=${encodeURIComponent(token)}`, { method: "POST", auth: false }),
+  decline: (token: string) =>
+    api<number>(`${EVENT}/staff-access/decline?token=${encodeURIComponent(token)}`, { method: "POST", auth: false }),
+};
+
+// ════════════════════════════════════════
+//  Event Analytics (organizer + event manager)
+// ════════════════════════════════════════
+
+export const eventAnalyticsApi = {
+  getSummary: (eventId: number) => api<EventAnalyticsSummaryRes>(`${EVENT}/events/${eventId}/analytics/summary`),
+  getCheckinStats: (eventId: number) => api<CheckinStatsRes>(`${EVENT}/events/${eventId}/analytics/checkin-stats`),
+};
+
+// ════════════════════════════════════════
+//  Admin — Event Oversight
+// ════════════════════════════════════════
+
+export const adminEventApi = {
+  listAll: (filter: AdminEventFilterReq = {}) =>
+    api<PaginatedRes<EventListRes>>(`${EVENT_ADMIN_EVENTS}`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+  getById: (id: number) => api<EventRes>(`${EVENT_ADMIN_EVENTS}/${id}`),
+  toggleFeatured: (id: number) => api<number>(`${EVENT_ADMIN_EVENTS}/${id}/feature`, { method: "PATCH" }),
+  forceStatus: (id: number, data: ForceStatusChangeReq) =>
+    api<number>(`${EVENT_ADMIN_EVENTS}/${id}/status`, { method: "PATCH", body: { data } }),
 };
