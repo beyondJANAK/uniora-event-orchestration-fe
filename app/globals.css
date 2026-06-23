@@ -217,6 +217,8 @@ input,select,textarea{font-family:inherit;font-size:inherit}
 .actions-cell{position:relative}
 .actions-trigger{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);color:var(--text-tertiary);transition:all .1s}.actions-trigger:hover{background:var(--surface-active);color:var(--text)}
 .actions-menu{position:absolute;right:0;top:100%;width:180px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);z-index:30;overflow:hidden;animation:dropdown-in .12s var(--ease)}
+.actions-menu--up{top:auto;bottom:100%}
+.actions-menu--portal{right:auto;z-index:60}
 .actions-menu__item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 14px;font-size:13px;color:var(--text-secondary);text-align:left;transition:all .08s}.actions-menu__item:hover{background:var(--surface-hover);color:var(--text)}.actions-menu__item--danger:hover{background:var(--error-light);color:var(--error)}
 .actions-menu__divider{height:1px;background:var(--border);margin:4px 0}
 

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { staffAccessApi } from "@/lib/api";
 import type { StaffAccessInfoRes } from "@/lib/types";
 import Icon from "@/components/icon";
 
-type ViewState = "loading" | "ready" | "accepted" | "declined" | "error";
+type ViewState = "loading" | "ready" | "accepted" | "declined" | "redirecting" | "error";
 
 export default function StaffAccessPage() {
+  const router = useRouter();
   const [token, setToken] = useState("");
   const [info, setInfo] = useState<StaffAccessInfoRes | null>(null);
   const [state, setState] = useState<ViewState>("loading");
@@ -21,9 +23,19 @@ export default function StaffAccessPage() {
     if (!t) { setState("error"); setError("Invalid or missing invitation link."); return; }
     setToken(t);
     staffAccessApi.validate(t)
-      .then((res) => { setInfo(res.data); setState("ready"); })
+      .then((res) => {
+        // Already accepted on a previous visit - this link's only job was accept/decline,
+        // so jump straight to the staff sign-in flow instead of showing it again.
+        if (res.data.status === "ACCEPTED" || res.data.status === "ACTIVE") {
+          setState("redirecting");
+          router.replace("/staff/login");
+          return;
+        }
+        setInfo(res.data);
+        setState("ready");
+      })
       .catch((err) => { setState("error"); setError(err instanceof Error ? err.message : "This invitation link is invalid."); });
-  }, []);
+  }, [router]);
 
   async function handleAccept() {
     setActionLoading(true);
@@ -51,8 +63,10 @@ export default function StaffAccessPage() {
           <h1>Event Staff Invitation</h1>
         </div>
 
-        {state === "loading" && (
-          <p style={{ textAlign: "center", color: "var(--text-secondary)" }}>Loading invitation…</p>
+        {(state === "loading" || state === "redirecting") && (
+          <p style={{ textAlign: "center", color: "var(--text-secondary)" }}>
+            {state === "redirecting" ? "Already accepted - taking you to sign in…" : "Loading invitation…"}
+          </p>
         )}
 
         {state === "error" && (
@@ -88,9 +102,15 @@ export default function StaffAccessPage() {
         )}
 
         {state === "accepted" && (
-          <div className="login-card__success">
-            <Icon name="check" size={16} />
-            Invitation accepted! You&apos;re now active staff for this event.
+          <div>
+            <div className="login-card__success">
+              <Icon name="check" size={16} />
+              Invitation accepted! You&apos;re now active staff for this event.
+            </div>
+            <button className="btn btn--primary btn--block" style={{ marginTop: 8 }}
+              onClick={() => router.push("/staff/login")}>
+              Sign In
+            </button>
           </div>
         )}
 
@@ -100,9 +120,11 @@ export default function StaffAccessPage() {
           </div>
         )}
 
-        <p style={{ textAlign: "center", marginTop: 20, fontSize: 14, color: "var(--text-secondary)" }}>
-          <Link href="/login" style={{ color: "var(--accent)", fontWeight: 500 }}>Go to Sign In</Link>
-        </p>
+        {state !== "redirecting" && state !== "accepted" && (
+          <p style={{ textAlign: "center", marginTop: 20, fontSize: 14, color: "var(--text-secondary)" }}>
+            <Link href="/login" style={{ color: "var(--accent)", fontWeight: 500 }}>Go to Sign In</Link>
+          </p>
+        )}
       </div>
     </div>
   );

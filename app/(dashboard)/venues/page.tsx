@@ -6,6 +6,7 @@ import type { VenueReq, VenueRes, PaginatedRes, MasterDataRes } from "@/lib/type
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import ActionsMenu from "@/components/actions-menu";
 
 function emptyForm(): VenueReq {
   return {
@@ -27,14 +28,6 @@ export default function VenuesPage() {
 
   const [formModal, setFormModal] = useState<VenueRes | "new" | null>(null);
   const [deleteModal, setDeleteModal] = useState<VenueRes | null>(null);
-  const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenu(null); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, []);
 
   useEffect(() => {
     masterDataApi.getVenueTypes().then((res) => setVenueTypes(res.data)).catch(() => {});
@@ -55,7 +48,7 @@ export default function VenuesPage() {
 
   useEffect(() => { fetchVenues(); }, [fetchVenues]);
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
@@ -105,7 +98,7 @@ export default function VenuesPage() {
                 <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
               )) : venues.length === 0 ? (
                 <tr><td colSpan={6}><div className="empty-state"><Icon name="map-pin" size={40} className="empty-state__icon" /><p className="empty-state__text">No venues yet</p><p className="empty-state__hint">Add a venue to use it when creating events</p></div></td></tr>
-              ) : venues.map((v) => (
+              ) : venues.map((v, idx) => (
                 <tr key={v.id}>
                   <td>
                     <div style={{ fontWeight: 500, fontSize: 14 }}>{v.name}</div>
@@ -115,18 +108,11 @@ export default function VenuesPage() {
                   <td style={{ fontSize: 13 }}>{v.venueTypeName || "—"}</td>
                   <td style={{ fontSize: 13 }}>{v.totalCapacity ?? "—"}</td>
                   <td><span className={`badge ${v.active ? "badge--active" : "badge--inactive"}`}>{v.active ? "Active" : "Inactive"}</span></td>
-                  <td className="actions-cell" ref={openMenu === v.id ? menuRef : null}>
-                    <button className="actions-trigger" onClick={() => setOpenMenu(openMenu === v.id ? null : v.id)}>
-                      <Icon name="more-vertical" size={18} />
-                    </button>
-                    {openMenu === v.id && (
-                      <div className="actions-menu">
-                        <button className="actions-menu__item" onClick={() => { setFormModal(v); setOpenMenu(null); }}><Icon name="edit" size={15} /> Edit</button>
-                        <div className="actions-menu__divider" />
-                        <button className="actions-menu__item actions-menu__item--danger" onClick={() => { setDeleteModal(v); setOpenMenu(null); }}><Icon name="trash" size={15} /> Delete</button>
-                      </div>
-                    )}
-                  </td>
+                  <ActionsMenu alignUp={idx === venues.length - 1}>
+                    <button className="actions-menu__item" onClick={() => setFormModal(v)}><Icon name="edit" size={15} /> Edit</button>
+                    <div className="actions-menu__divider" />
+                    <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteModal(v)}><Icon name="trash" size={15} /> Delete</button>
+                  </ActionsMenu>
                 </tr>
               ))}
             </tbody>

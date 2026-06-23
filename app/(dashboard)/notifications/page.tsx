@@ -12,6 +12,7 @@ import Icon from "@/components/icon";
 import Modal from "@/components/modal";
 import SearchableSelect from "@/components/searchable-select";
 import RichTextEditor from "@/components/rich-text-editor";
+import ActionsMenu from "@/components/actions-menu";
 
 const NOTIF_TYPES = ["EMAIL", "IN_APP"] as const;
 const LOG_STATUSES = ["PENDING", "SENT", "FAILED", "READ"] as const;
@@ -86,14 +87,6 @@ function TemplatesTab() {
   const [editTemplate, setEditTemplate] = useState<NotificationTemplateRes | null>(null);
   const [viewTemplate, setViewTemplate] = useState<NotificationTemplateRes | null>(null);
   const [deleteTemplate, setDeleteTemplate] = useState<NotificationTemplateRes | null>(null);
-  const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenu(null); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, []);
 
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
@@ -110,7 +103,7 @@ function TemplatesTab() {
 
   useEffect(() => { fetchTemplates(); }, [fetchTemplates]);
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
@@ -122,7 +115,6 @@ function TemplatesTab() {
       toast(`Template ${t.active ? "disabled" : "enabled"}`, "success");
       fetchTemplates();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
-    setOpenMenu(null);
   }
 
   async function handleDelete() {
@@ -160,7 +152,7 @@ function TemplatesTab() {
                 <tr key={i}>{Array.from({ length: 6 }).map((_, j) => <td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>)}</tr>
               )) : templates.length === 0 ? (
                 <tr><td colSpan={6}><div className="empty-state"><Icon name="file-text" size={40} className="empty-state__icon" /><p className="empty-state__text">No templates found</p></div></td></tr>
-              ) : templates.map((t) => (
+              ) : templates.map((t, idx) => (
                 <tr key={t.id}>
                   <td style={{ fontWeight: 500, fontSize: 14 }}>{t.name}</td>
                   <td>
@@ -172,24 +164,17 @@ function TemplatesTab() {
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t.emailSubject || "—"}</td>
                   <td><span className={t.active ? "badge badge--active" : "badge badge--inactive"}>{t.active ? "Active" : "Inactive"}</span></td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(t.modifiedDate)}</td>
-                  <td className="actions-cell" ref={openMenu === t.id ? menuRef : null}>
-                    <button className="actions-trigger" onClick={() => setOpenMenu(openMenu === t.id ? null : t.id)}>
-                      <Icon name="more-vertical" size={18} />
+                  <ActionsMenu alignUp={idx === templates.length - 1}>
+                    <button className="actions-menu__item" onClick={() => setViewTemplate(t)}><Icon name="eye" size={15} /> View</button>
+                    <button className="actions-menu__item" onClick={() => setEditTemplate(t)}><Icon name="edit" size={15} /> Edit</button>
+                    <button className="actions-menu__item" onClick={() => handleToggle(t)}>
+                      <Icon name={t.active ? "eye-off" : "check"} size={15} /> {t.active ? "Disable" : "Enable"}
                     </button>
-                    {openMenu === t.id && (
-                      <div className="actions-menu">
-                        <button className="actions-menu__item" onClick={() => { setViewTemplate(t); setOpenMenu(null); }}><Icon name="eye" size={15} /> View</button>
-                        <button className="actions-menu__item" onClick={() => { setEditTemplate(t); setOpenMenu(null); }}><Icon name="edit" size={15} /> Edit</button>
-                        <button className="actions-menu__item" onClick={() => handleToggle(t)}>
-                          <Icon name={t.active ? "eye-off" : "check"} size={15} /> {t.active ? "Disable" : "Enable"}
-                        </button>
-                        <div className="actions-menu__divider" />
-                        <button className="actions-menu__item actions-menu__item--danger" onClick={() => { setDeleteTemplate(t); setOpenMenu(null); }}>
-                          <Icon name="trash" size={15} /> Delete
-                        </button>
-                      </div>
-                    )}
-                  </td>
+                    <div className="actions-menu__divider" />
+                    <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteTemplate(t)}>
+                      <Icon name="trash" size={15} /> Delete
+                    </button>
+                  </ActionsMenu>
                 </tr>
               ))}
             </tbody>
@@ -393,7 +378,7 @@ function LogsTab() {
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);

@@ -88,7 +88,7 @@ export default function OrganizersPage() {
     setDetailModal(null);
   }
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);

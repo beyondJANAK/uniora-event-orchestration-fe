@@ -8,6 +8,7 @@ import { EVENT_STATUSES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import ActionsMenu from "@/components/actions-menu";
 
 const STATUS_TABS: Array<{ label: string; value: string | null }> = [
   { label: "All", value: null },
@@ -42,14 +43,6 @@ export default function MyEventsPage() {
 
   const [cancelModal, setCancelModal] = useState<EventListRes | null>(null);
   const [deleteModal, setDeleteModal] = useState<EventListRes | null>(null);
-  const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenu(null); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, []);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
@@ -66,7 +59,7 @@ export default function MyEventsPage() {
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
@@ -78,7 +71,6 @@ export default function MyEventsPage() {
       toast(`${e.title} published`, "success");
       fetchEvents();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed to publish", "error"); }
-    setOpenMenu(null);
   }
 
   async function handleDelete() {
@@ -140,7 +132,7 @@ export default function MyEventsPage() {
                     <p className="empty-state__hint">Create your first event to get started</p>
                   </div>
                 </td></tr>
-              ) : events.map((e) => (
+              ) : events.map((e, idx) => (
                 <tr key={e.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/my-events/${e.id}`)}>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -155,28 +147,21 @@ export default function MyEventsPage() {
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(e.startDate)} – {fmtDate(e.endDate)}</td>
                   <td><span className={statusBadge(e.status)}>{e.status.replace(/_/g, " ")}</span></td>
                   <td style={{ fontSize: 13 }}>{e.totalBooked}{e.maxCapacity ? ` / ${e.maxCapacity}` : ""}</td>
-                  <td className="actions-cell" ref={openMenu === e.id ? menuRef : null} onClick={(ev) => ev.stopPropagation()}>
-                    <button className="actions-trigger" onClick={() => setOpenMenu(openMenu === e.id ? null : e.id)}>
-                      <Icon name="more-vertical" size={18} />
-                    </button>
-                    {openMenu === e.id && (
-                      <div className="actions-menu">
-                        <button className="actions-menu__item" onClick={() => router.push(`/my-events/${e.id}`)}><Icon name="eye" size={15} /> Manage</button>
-                        {e.status === "DRAFT" && (
-                          <button className="actions-menu__item" onClick={() => handlePublish(e)}><Icon name="check" size={15} /> Publish</button>
-                        )}
-                        {e.status !== "CANCELLED" && e.status !== "COMPLETED" && (
-                          <button className="actions-menu__item actions-menu__item--danger" onClick={() => { setCancelModal(e); setOpenMenu(null); }}><Icon name="x" size={15} /> Cancel</button>
-                        )}
-                        {e.status === "DRAFT" && (
-                          <>
-                            <div className="actions-menu__divider" />
-                            <button className="actions-menu__item actions-menu__item--danger" onClick={() => { setDeleteModal(e); setOpenMenu(null); }}><Icon name="trash" size={15} /> Delete</button>
-                          </>
-                        )}
-                      </div>
+                  <ActionsMenu alignUp={idx === events.length - 1}>
+                    <button className="actions-menu__item" onClick={() => router.push(`/my-events/${e.id}`)}><Icon name="eye" size={15} /> Manage</button>
+                    {e.status === "DRAFT" && (
+                      <button className="actions-menu__item" onClick={() => handlePublish(e)}><Icon name="check" size={15} /> Publish</button>
                     )}
-                  </td>
+                    {e.status !== "CANCELLED" && e.status !== "COMPLETED" && (
+                      <button className="actions-menu__item actions-menu__item--danger" onClick={() => setCancelModal(e)}><Icon name="x" size={15} /> Cancel</button>
+                    )}
+                    {e.status === "DRAFT" && (
+                      <>
+                        <div className="actions-menu__divider" />
+                        <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteModal(e)}><Icon name="trash" size={15} /> Delete</button>
+                      </>
+                    )}
+                  </ActionsMenu>
                 </tr>
               ))}
             </tbody>

@@ -284,10 +284,10 @@ export interface NavItem {
 export const EVENT_STATUSES = ["DRAFT", "PUBLISHED", "SOLD_OUT", "ONGOING", "COMPLETED", "CANCELLED"] as const;
 export type EventStatusType = (typeof EVENT_STATUSES)[number];
 
-export const STAFF_STATUSES = ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE", "REMOVED", "EXPIRED"] as const;
+export const STAFF_STATUSES = ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE", "REMOVED", "EXPIRED", "CANCELLED"] as const;
 export type StaffStatusType = (typeof STAFF_STATUSES)[number];
 
-export const EVENT_ROLES = ["EVENT_MANAGER", "VOLUNTEER", "TICKET_INSPECTOR"] as const;
+export const EVENT_ROLES = ["VOLUNTEER", "GATE_KEEPER"] as const;
 export type EventRoleType = (typeof EVENT_ROLES)[number];
 
 export const IMAGE_TYPES = ["COVER", "GALLERY"] as const;
@@ -637,16 +637,28 @@ export interface SearchStaffUserReq {
   searchValue: string;
 }
 
+export interface UpdateAssignmentDatesReq {
+  assignmentStartAt: string | null;
+  assignmentEndAt: string | null;
+}
+
+export interface UpdateAssignmentRoleReq {
+  eventRole: EventRoleType;
+  assignmentNote?: string;
+}
+
 export interface EventStaffRes {
   id: number;
   eventId: number;
-  userId: number | null;
+  staffIdentityId: number;
   fullName: string;
   email: string;
   phone: string | null;
   eventRole: EventRoleType;
   assignmentNote: string | null;
   status: StaffStatusType;
+  assignmentStartAt: string | null;
+  assignmentEndAt: string | null;
   assignedDate: string | null;
   respondedAt: string | null;
   removedAt: string | null;
@@ -662,7 +674,7 @@ export interface StaffConflictRes {
 
 export interface SearchStaffUserRes {
   found: boolean;
-  userId: number | null;
+  staffIdentityId: number | null;
   fullName: string | null;
   email: string | null;
   phone: string | null;
@@ -679,6 +691,36 @@ export interface StaffAccessInfoRes {
   fullName: string;
   status: StaffStatusType;
   expired: boolean;
+}
+
+// ── Staff OTP Login ──
+
+export interface RequestOtpReq {
+  email: string;
+}
+
+export interface VerifyOtpReq {
+  email: string;
+  otp: string;
+}
+
+export interface StaffAssignmentRes {
+  eventStaffId: number;
+  eventId: number;
+  eventTitle: string | null;
+  eventRole: EventRoleType;
+  status: StaffStatusType;
+  validFrom: string | null;
+  validTo: string | null;
+  currentlyValid: boolean;
+}
+
+export interface StaffSessionRes {
+  token: string;
+  staffIdentityId: number;
+  fullName: string;
+  email: string;
+  assignments: StaffAssignmentRes[];
 }
 
 // ── Event Analytics ──

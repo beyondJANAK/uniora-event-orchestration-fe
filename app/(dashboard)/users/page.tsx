@@ -7,6 +7,7 @@ import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
 import FilePreviewModal from "@/components/file-preview-modal";
+import ActionsMenu from "@/components/actions-menu";
 
 const ROLE_OPTIONS: Array<typeof USER_TYPES[number]> = [
   "SUPER_ADMIN", "EVENT_ORGANIZER", "EVENT_MANAGER", "CUSTOMER", "VOLUNTEER", "TICKET_INSPECTOR",
@@ -45,14 +46,6 @@ export default function UsersPage() {
   const [roleModal, setRoleModal] = useState<UserRes | null>(null);
   const [resetPwModal, setResetPwModal] = useState<UserRes | null>(null);
   const [deleteModal, setDeleteModal] = useState<UserRes | null>(null);
-  const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenu(null); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, []);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -69,7 +62,7 @@ export default function UsersPage() {
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
@@ -81,7 +74,6 @@ export default function UsersPage() {
       toast(`${u.fullName} status toggled`, "success");
       fetchUsers();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
-    setOpenMenu(null);
   }
 
   async function handleDelete() {
@@ -129,7 +121,7 @@ export default function UsersPage() {
                 <tr key={i}>{Array.from({ length: 7 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
               )) : users.length === 0 ? (
                 <tr><td colSpan={7}><div className="empty-state"><Icon name="users" size={40} className="empty-state__icon" /><p className="empty-state__text">No users found</p></div></td></tr>
-              ) : users.map((u) => (
+              ) : users.map((u, idx) => (
                 <tr key={u.id}>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -147,23 +139,16 @@ export default function UsersPage() {
                   <td style={{ fontSize: 13 }}>{u.role}</td>
                   <td><span className={statusBadge(u.status)}>{u.status}</span></td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(u.createdDate)}</td>
-                  <td className="actions-cell" ref={openMenu === u.id ? menuRef : null}>
-                    <button className="actions-trigger" onClick={() => setOpenMenu(openMenu === u.id ? null : u.id)}>
-                      <Icon name="more-vertical" size={18} />
+                  <ActionsMenu alignUp={idx === users.length - 1}>
+                    <button className="actions-menu__item" onClick={() => setViewUser(u)}><Icon name="eye" size={15} /> View</button>
+                    <button className="actions-menu__item" onClick={() => setRoleModal(u)}><Icon name="shield" size={15} /> Change Role</button>
+                    <button className="actions-menu__item" onClick={() => handleToggleStatus(u)}>
+                      <Icon name={u.status === "ACTIVE" ? "eye-off" : "check"} size={15} /> {u.status === "ACTIVE" ? "Deactivate" : "Activate"}
                     </button>
-                    {openMenu === u.id && (
-                      <div className="actions-menu">
-                        <button className="actions-menu__item" onClick={() => { setViewUser(u); setOpenMenu(null); }}><Icon name="eye" size={15} /> View</button>
-                        <button className="actions-menu__item" onClick={() => { setRoleModal(u); setOpenMenu(null); }}><Icon name="shield" size={15} /> Change Role</button>
-                        <button className="actions-menu__item" onClick={() => handleToggleStatus(u)}>
-                          <Icon name={u.status === "ACTIVE" ? "eye-off" : "check"} size={15} /> {u.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                        </button>
-                        <button className="actions-menu__item" onClick={() => { setResetPwModal(u); setOpenMenu(null); }}><Icon name="lock" size={15} /> Reset Password</button>
-                        <div className="actions-menu__divider" />
-                        <button className="actions-menu__item actions-menu__item--danger" onClick={() => { setDeleteModal(u); setOpenMenu(null); }}><Icon name="trash" size={15} /> Delete</button>
-                      </div>
-                    )}
-                  </td>
+                    <button className="actions-menu__item" onClick={() => setResetPwModal(u)}><Icon name="lock" size={15} /> Reset Password</button>
+                    <div className="actions-menu__divider" />
+                    <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteModal(u)}><Icon name="trash" size={15} /> Delete</button>
+                  </ActionsMenu>
                 </tr>
               ))}
             </tbody>

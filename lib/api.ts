@@ -15,7 +15,9 @@ import type {
   AddEventImagesReq, EventImageRes, ReorderImagesReq,
   EventScheduleReq, EventScheduleRes, EventFaqReq, EventFaqRes,
   EventStaffReq, EventStaffRes, RemoveStaffReq, SearchStaffUserReq, SearchStaffUserRes,
+  UpdateAssignmentDatesReq, UpdateAssignmentRoleReq,
   StaffAccessInfoRes, EventAnalyticsSummaryRes, CheckinStatsRes,
+  StaffSessionRes, StaffAssignmentRes,
 } from "./types";
 
 const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -46,6 +48,30 @@ export function clearTokens() {
   localStorage.removeItem("accessToken");
   localStorage.removeItem("refreshToken");
   localStorage.removeItem("user");
+}
+
+// Staff sessions are a completely separate auth domain from normal users - own token, own
+// storage key, no refresh flow (short-lived; staff just request a new OTP when it expires).
+export const getStaffToken = () => typeof window !== "undefined" ? localStorage.getItem("staffToken") : null;
+
+export function setStaffSession(session: StaffSessionRes) {
+  localStorage.setItem("staffToken", session.token);
+  localStorage.setItem("staffIdentity", JSON.stringify({
+    staffIdentityId: session.staffIdentityId,
+    fullName: session.fullName,
+    email: session.email,
+  }));
+}
+
+export function getStaffIdentity(): { staffIdentityId: number; fullName: string; email: string } | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem("staffIdentity");
+  return raw ? JSON.parse(raw) : null;
+}
+
+export function clearStaffSession() {
+  localStorage.removeItem("staffToken");
+  localStorage.removeItem("staffIdentity");
 }
 
 // ════════════════════════════════════════
@@ -125,6 +151,32 @@ async function api<T>(path: string, opts: FetchOpts = {}): Promise<GlobalApiRes<
       res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     }
   }
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || (json && json.success === false)) {
+    throw new Error(json?.message || `Request failed (${res.status})`);
+  }
+  return json;
+}
+
+// Separate fetch path for staff (volunteer/manager/gate-keeper) endpoints - these carry their
+// own OTP-issued session token, never the normal user's accessToken, and have no refresh flow.
+async function staffApi<T>(path: string, opts: FetchOpts = {}): Promise<GlobalApiRes<T>> {
+  const { method = "GET", body, auth = true } = opts;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "URN": crypto.randomUUID(),
+    "deviceId": "WEB_ADMIN_PORTAL",
+  };
+  if (auth) {
+    const tk = getStaffToken();
+    if (tk) headers["Authorization"] = `Bearer ${tk}`;
+  }
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method, headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
 
   const json = await res.json().catch(() => null);
   if (!res.ok || (json && json.success === false)) {
@@ -506,6 +558,10 @@ export const eventStaffApi = {
     api<number>(`${EVENT}/events/${eventId}/staff/${id}/resend`, { method: "POST" }),
   searchUser: (eventId: number, data: SearchStaffUserReq) =>
     api<SearchStaffUserRes>(`${EVENT}/events/${eventId}/staff/search-user`, { method: "POST", body: { data } }),
+  updateDates: (eventId: number, id: number, data: UpdateAssignmentDatesReq) =>
+    api<number>(`${EVENT}/events/${eventId}/staff/${id}/dates`, { method: "PATCH", body: { data } }),
+  updateRole: (eventId: number, id: number, data: UpdateAssignmentRoleReq) =>
+    api<number>(`${EVENT}/events/${eventId}/staff/${id}/role`, { method: "PATCH", body: { data } }),
 };
 
 // ════════════════════════════════════════
@@ -519,6 +575,19 @@ export const staffAccessApi = {
     api<number>(`${EVENT}/staff-access/accept?token=${encodeURIComponent(token)}`, { method: "POST", auth: false }),
   decline: (token: string) =>
     api<number>(`${EVENT}/staff-access/decline?token=${encodeURIComponent(token)}`, { method: "POST", auth: false }),
+};
+
+// ════════════════════════════════════════
+//  Staff Login — OTP-based, own session token (no Bearer auth for request/verify)
+// ════════════════════════════════════════
+
+export const staffLoginApi = {
+  requestOtp: (email: string) =>
+    staffApi<number>(`${EVENT}/staff/login/request-otp`, { method: "POST", body: { data: { email } }, auth: false }),
+  verifyOtp: (email: string, otp: string) =>
+    staffApi<StaffSessionRes>(`${EVENT}/staff/login/verify-otp`, { method: "POST", body: { data: { email, otp } }, auth: false }),
+  getMyAssignments: () =>
+    staffApi<StaffAssignmentRes[]>(`${EVENT}/staff/me/events`),
 };
 
 // ════════════════════════════════════════

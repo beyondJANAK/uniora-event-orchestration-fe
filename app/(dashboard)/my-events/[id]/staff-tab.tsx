@@ -9,9 +9,13 @@ import Icon from "@/components/icon";
 import Modal from "@/components/modal";
 
 function statusBadge(s: string) {
-  if (s === "ACTIVE") return "badge badge--active";
-  if (s === "DECLINED" || s === "EXPIRED" || s === "REMOVED") return "badge badge--rejected";
+  if (s === "ACTIVE" || s === "ACCEPTED") return "badge badge--active";
+  if (s === "DECLINED" || s === "EXPIRED" || s === "REMOVED" || s === "CANCELLED") return "badge badge--rejected";
   return "badge badge--pending";
+}
+
+function toDatetimeLocal(v: string | null) {
+  return v ? v.slice(0, 16) : "";
 }
 
 export default function StaffTab({ eventId }: { eventId: number }) {
@@ -21,6 +25,7 @@ export default function StaffTab({ eventId }: { eventId: number }) {
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [addOpen, setAddOpen] = useState(false);
   const [removeModal, setRemoveModal] = useState<EventStaffRes | null>(null);
+  const [editModal, setEditModal] = useState<EventStaffRes | null>(null);
 
   const fetchStaff = useCallback(async () => {
     setLoading(true);
@@ -72,6 +77,9 @@ export default function StaffTab({ eventId }: { eventId: number }) {
                     {s.status === "INVITED" && (
                       <button className="btn btn--outline btn--sm" onClick={() => handleResend(s)} title="Resend invitation"><Icon name="send" size={14} /></button>
                     )}
+                    {s.status !== "REMOVED" && s.status !== "CANCELLED" && (
+                      <button className="btn btn--outline btn--sm" onClick={() => setEditModal(s)} title="Edit role / duties / dates"><Icon name="edit" size={14} /></button>
+                    )}
                     {s.status !== "REMOVED" && (
                       <button className="btn btn--outline btn--sm" style={{ color: "var(--error)" }} onClick={() => setRemoveModal(s)} title="Remove"><Icon name="trash" size={14} /></button>
                     )}
@@ -85,6 +93,7 @@ export default function StaffTab({ eventId }: { eventId: number }) {
 
       <AddStaffModal eventId={eventId} open={addOpen} onClose={() => setAddOpen(false)} onSuccess={() => { setAddOpen(false); fetchStaff(); }} />
       <RemoveStaffModal eventId={eventId} staff={removeModal} onClose={() => setRemoveModal(null)} onSuccess={() => { setRemoveModal(null); fetchStaff(); }} />
+      <EditStaffModal eventId={eventId} staff={editModal} onClose={() => setEditModal(null)} onSuccess={() => { setEditModal(null); fetchStaff(); }} />
     </div>
   );
 }
@@ -216,6 +225,71 @@ function RemoveStaffModal({ eventId, staff, onClose, onSuccess }: { eventId: num
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
         <button className="btn btn--outline" onClick={onClose}>Cancel</button>
         <button className={`btn btn--danger ${loading ? "btn--loading" : ""}`} disabled={loading || !reason.trim()} onClick={submit}>Remove</button>
+      </div>
+    </Modal>
+  );
+}
+
+function EditStaffModal({ eventId, staff, onClose, onSuccess }: { eventId: number; staff: EventStaffRes | null; onClose: () => void; onSuccess: () => void }) {
+  const { toast } = useToast();
+  const [eventRole, setEventRole] = useState<EventRoleType>("VOLUNTEER");
+  const [assignmentNote, setAssignmentNote] = useState("");
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (staff) {
+      setEventRole(staff.eventRole);
+      setAssignmentNote(staff.assignmentNote || "");
+      setStartAt(toDatetimeLocal(staff.assignmentStartAt));
+      setEndAt(toDatetimeLocal(staff.assignmentEndAt));
+    }
+  }, [staff]);
+
+  async function submit() {
+    if (!staff) return;
+    if (startAt && endAt && startAt > endAt) { toast("Start must be before end", "error"); return; }
+    setLoading(true);
+    try {
+      await eventStaffApi.updateRole(eventId, staff.id, { eventRole, assignmentNote });
+      await eventStaffApi.updateDates(eventId, staff.id, {
+        assignmentStartAt: startAt ? `${startAt}:00` : null,
+        assignmentEndAt: endAt ? `${endAt}:00` : null,
+      });
+      toast(`${staff.fullName} updated`, "success");
+      onSuccess();
+    } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
+    finally { setLoading(false); }
+  }
+
+  return (
+    <Modal open={!!staff} onClose={onClose} title="Edit Staff Assignment">
+      <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
+        Update role, duties, and access window for <strong>{staff?.fullName}</strong>.
+        {staff?.eventRole === "GATE_KEEPER" && (
+          <> Note: Gate Keeper access always follows the event&apos;s own start/end time regardless of dates set here.</>
+        )}
+      </p>
+      <div className="form-group">
+        <label>Role</label>
+        <select className="form-select" value={eventRole} onChange={(e) => setEventRole(e.target.value as EventRoleType)}>
+          {EVENT_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+        </select>
+      </div>
+      <div className="form-group">
+        <label>Note <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
+        <textarea className="form-input" rows={2} value={assignmentNote} onChange={(e) => setAssignmentNote(e.target.value)} style={{ resize: "vertical" }} />
+      </div>
+      <div className="form-row">
+        <div className="form-group"><label>Access start <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
+          <input type="datetime-local" className="form-input" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></div>
+        <div className="form-group"><label>Access end <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
+          <input type="datetime-local" className="form-input" value={endAt} onChange={(e) => setEndAt(e.target.value)} /></div>
+      </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+        <button className="btn btn--outline" onClick={onClose}>Cancel</button>
+        <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`} disabled={loading} onClick={submit}>Save</button>
       </div>
     </Modal>
   );
