@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authApi } from "@/lib/api";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 export default function SetPasswordPage() {
   const router = useRouter();
@@ -41,7 +42,7 @@ export default function SetPasswordPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
+          <div className="login-card__brand-icon"><Logo /></div>
           <h1>Set New Password</h1>
           <p>Enter your new password below</p>
         </div>

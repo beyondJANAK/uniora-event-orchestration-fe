@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,8 +31,8 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      await login(username, password);
-      router.push("/dashboard");
+      const loggedInUser = await login(username, password);
+      router.push(loggedInUser.userType === "CUSTOMER" ? "/account" : "/dashboard");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -43,9 +44,9 @@ export default function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
-          <h1>Uniora Admin</h1>
-          <p>Sign in to access the admin portal</p>
+          <div className="login-card__brand-icon"><Logo /></div>
+          <h1>Uniora</h1>
+          <p>Sign in to your account</p>
         </div>
 
         {registered && (

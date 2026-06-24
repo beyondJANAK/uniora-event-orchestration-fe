@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { staffAccessApi } from "@/lib/api";
 import type { StaffAccessInfoRes } from "@/lib/types";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 type ViewState = "loading" | "ready" | "accepted" | "declined" | "redirecting" | "error";
 
@@ -59,7 +60,7 @@ export default function StaffAccessPage() {
     <div className="login-page">
       <div className="login-card" style={{ maxWidth: 460 }}>
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
+          <div className="login-card__brand-icon"><Logo /></div>
           <h1>Event Staff Invitation</h1>
         </div>
 

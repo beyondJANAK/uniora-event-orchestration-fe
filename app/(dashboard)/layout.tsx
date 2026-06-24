@@ -17,6 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (loading) return;
     if (!user) { router.replace("/login"); return; }
+    if (user.userType === "CUSTOMER") { router.replace("/account"); return; }
 
     const matchedRoute = navigation.find(
       (item) => item.href !== "/dashboard" && pathname.startsWith(item.href)
@@ -31,7 +32,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="skeleton" style={{ width: 120, height: 24 }} />
     </div>
   );
-  if (!user) return null;
+  if (!user || user.userType === "CUSTOMER") return null;
 
   return (
     <div className={`layout ${collapsed ? "layout--collapsed" : ""}`}>

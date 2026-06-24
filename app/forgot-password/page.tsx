@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authApi } from "@/lib/api";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 export default function ForgotPasswordPage() {
   const [username, setUsername] = useState("");
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
+          <div className="login-card__brand-icon"><Logo /></div>
           <h1>Forgot Password</h1>
           <p>Enter your username or email to receive a reset link</p>
         </div>

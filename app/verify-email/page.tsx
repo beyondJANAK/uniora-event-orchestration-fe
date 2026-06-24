@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authApi } from "@/lib/api";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -34,7 +35,7 @@ export default function VerifyEmailPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
+          <div className="login-card__brand-icon"><Logo /></div>
           <h1>Email Verification</h1>
         </div>
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { staffLoginApi, setStaffSession } from "@/lib/api";
 import Icon from "@/components/icon";
+import Logo from "@/components/logo";
 
 export default function StaffLoginPage() {
   const router = useRouter();
@@ -50,7 +51,7 @@ export default function StaffLoginPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-card__brand">
-          <div className="login-card__brand-icon">U</div>
+          <div className="login-card__brand-icon"><Logo /></div>
           <h1>Staff Login</h1>
           <p>For event volunteers and gate keepers</p>
         </div>

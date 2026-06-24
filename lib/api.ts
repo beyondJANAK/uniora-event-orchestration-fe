@@ -18,6 +18,7 @@ import type {
   UpdateAssignmentDatesReq, UpdateAssignmentRoleReq,
   StaffAccessInfoRes, EventAnalyticsSummaryRes, CheckinStatsRes,
   StaffSessionRes, StaffAssignmentRes,
+  EventSearchReq, PublicEventListRes, PublicEventDetailRes,
 } from "./types";
 
 const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -451,6 +452,27 @@ export const adminMasterDataApi = {
         body: { data: { searchValue: filter.searchValue || "", page: filter.page || 1, size: filter.size || 50 } },
       }),
   },
+};
+
+// ════════════════════════════════════════
+//  Public event discovery (no auth — whitelisted on the gateway)
+// ════════════════════════════════════════
+
+export function publicFileUrl(id: number): string {
+  return `${BASE_URL}${DOCUMENT}/get-file/${id}`;
+}
+
+export const publicEventApi = {
+  search: (req: EventSearchReq = {}) =>
+    api<PaginatedRes<PublicEventListRes>>(`${EVENT}/events/search`, {
+      method: "POST",
+      body: { data: { ...req, searchValue: req.searchValue || "", page: req.page || 1, size: req.size || 12 } },
+      auth: false,
+    }),
+  getDetail: (id: number) =>
+    api<PublicEventDetailRes>(`${EVENT}/events/${id}/public`, { auth: false }),
+  getFeatured: () => api<PublicEventListRes[]>(`${EVENT}/events/featured`, { auth: false }),
+  getUpcoming: () => api<PublicEventListRes[]>(`${EVENT}/events/upcoming`, { auth: false }),
 };
 
 // ════════════════════════════════════════

@@ -480,6 +480,71 @@ export interface MyEventsFilterReq extends SearchFilter {
   status?: string;
 }
 
+// ── Public event discovery ──
+
+export interface EventSearchReq extends SearchFilter {
+  categoryId?: number;
+  eventTypeId?: number;
+  city?: string;
+  startDate?: string;
+  endDate?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  isFree?: boolean;
+  isFeatured?: boolean;
+  sortBy?: "PRICE" | "POPULARITY";
+}
+
+export interface PublicEventListRes {
+  id: number;
+  title: string;
+  slug: string;
+  shortDescription: string | null;
+  eventTypeName: string | null;
+  categoryName: string | null;
+  venueName: string | null;
+  city: string | null;
+  startDate: string;
+  endDate: string;
+  coverImageId: number | null;
+  featured: boolean;
+  free: boolean;
+  minPrice: number | null;
+}
+
+export interface PublicEventDetailRes {
+  id: number;
+  title: string;
+  slug: string;
+  shortDescription: string | null;
+  description: string | null;
+  eventTypeName: string | null;
+  categoryName: string | null;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  timezone: string | null;
+  status: EventStatusType;
+  coverImageId: number | null;
+  featured: boolean;
+  free: boolean;
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
+  cancellationPolicy: string | null;
+  termsAndConditions: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+  currencyCode: string | null;
+  tags: string[];
+  venue: VenueRes | null;
+  tickets: TicketTypeRes[];
+  schedule: EventScheduleRes[];
+  faqs: EventFaqRes[];
+  images: EventImageRes[];
+}
+
 export interface AdminEventFilterReq extends SearchFilter {
   status?: string;
 }

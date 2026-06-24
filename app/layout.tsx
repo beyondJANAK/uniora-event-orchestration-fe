@@ -4,8 +4,8 @@ import { AuthProvider } from "@/lib/auth-context";
 import { ToastProvider } from "@/components/toast";
 
 export const metadata: Metadata = {
-  title: "Uniora Admin",
-  description: "Uniora Event Orchestration – Admin Portal",
+  title: "Uniora — Discover Events",
+  description: "Uniora Event Orchestration – discover, organize, and manage events",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

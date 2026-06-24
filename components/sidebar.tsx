@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { navigation } from "@/lib/navigation";
 import Icon from "./icon";
 import Avatar from "./avatar";
+import Logo from "./logo";
 
 interface Props { collapsed: boolean; onToggle: () => void; mobileOpen?: boolean }
 
@@ -27,7 +28,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen }: Props) {
       <div className="sidebar__brand">
         {!collapsed && (
           <Link href="/dashboard" className="sidebar__logo">
-            <span className="sidebar__logo-icon">U</span>
+            <span className="sidebar__logo-icon"><Logo /></span>
             <span className="sidebar__logo-text">Uniora</span>
           </Link>
         )}

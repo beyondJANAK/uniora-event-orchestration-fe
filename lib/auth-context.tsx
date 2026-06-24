@@ -4,7 +4,7 @@ import { authApi, clearTokens, setTokens, getAccessToken } from "./api";
 import type { AuthRes } from "./types";
 
 interface AuthUser { userId: number; username: string; fullName: string; role: string; userType: string; profileImageId?: number | null }
-interface AuthCtx { user: AuthUser | null; loading: boolean; login: (u: string, p: string) => Promise<void>; logout: () => Promise<void>; refreshProfile: () => Promise<void>; }
+interface AuthCtx { user: AuthUser | null; loading: boolean; login: (u: string, p: string) => Promise<AuthUser>; logout: () => Promise<void>; refreshProfile: () => Promise<void>; }
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
 
@@ -48,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     persistUser(u);
     setUser(u);
     fetchProfileImage(u);
+    return u;
   }, [fetchProfileImage]);
 
   const refreshProfile = useCallback(async () => {
