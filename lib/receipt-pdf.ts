@@ -1,9 +1,12 @@
 import { jsPDF } from "jspdf";
+import QRCode from "qrcode";
 import type { ReceiptRes } from "./types";
 
 // Renders a ReceiptRes (data fetched from the backend) into a downloadable PDF entirely
 // client-side, per spec - the backend only ever returns structured data, never a PDF.
-export function downloadReceiptPdf(receipt: ReceiptRes) {
+export async function downloadReceiptPdf(receipt: ReceiptRes) {
+  const qrDataUrl = await QRCode.toDataURL(receipt.bookingNumber, { width: 120, margin: 1 });
+
   const doc = new jsPDF();
   let y = 20;
 
@@ -16,6 +19,9 @@ export function downloadReceiptPdf(receipt: ReceiptRes) {
   doc.setDrawColor(220);
   doc.line(14, y, 196, y);
   y += 10;
+
+  // QR code top-right
+  doc.addImage(qrDataUrl, "PNG", 160, y - 4, 32, 32);
 
   doc.setFontSize(10);
   const row = (label: string, value: string) => {
@@ -35,7 +41,15 @@ export function downloadReceiptPdf(receipt: ReceiptRes) {
   if (receipt.paymentRef) row("Payment Reference", receipt.paymentRef);
   if (receipt.paidAt) row("Paid At", new Date(receipt.paidAt).toLocaleString());
 
+  // ensure we're below the QR image
+  if (y < 56) y = 56;
+
   y += 6;
+  doc.setFontSize(8);
+  doc.setTextColor(100);
+  doc.text("Scan QR to verify booking", 161, y);
+  y += 8;
+
   doc.setFontSize(11);
   doc.setTextColor(20);
   doc.text("Tickets", 14, y);

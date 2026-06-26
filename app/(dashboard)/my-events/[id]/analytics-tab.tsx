@@ -2,22 +2,72 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { eventAnalyticsApi } from "@/lib/api";
-import type { EventAnalyticsSummaryRes, CheckinStatsRes } from "@/lib/types";
+import type { EventAnalyticsSummaryRes, CheckinStatsRes, SalesTrendPointRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
+
+function SalesTrendChart({ data }: { data: SalesTrendPointRes[] }) {
+  if (data.length === 0) {
+    return (
+      <div className="empty-state" style={{ padding: "32px 0" }}>
+        <Icon name="bar-chart" size={32} className="empty-state__icon" />
+        <p className="empty-state__text">No sales data yet</p>
+      </div>
+    );
+  }
+
+  const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
+  const BAR_W = 28;
+  const GAP = 8;
+  const H = 120;
+  const totalW = data.length * (BAR_W + GAP);
+
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <svg width={Math.max(totalW, 400)} height={H + 48} style={{ display: "block" }}>
+        {data.map((point, i) => {
+          const barH = Math.round((point.revenue / maxRevenue) * H);
+          const x = i * (BAR_W + GAP);
+          const y = H - barH;
+          const label = point.date.slice(5); // MM-DD
+          return (
+            <g key={point.date}>
+              <title>{point.date}: {point.ticketsSold} tickets, NPR {point.revenue.toFixed(2)}</title>
+              <rect x={x} y={y} width={BAR_W} height={barH} rx={3} fill="var(--accent)" opacity={0.85} />
+              <text x={x + BAR_W / 2} y={H + 14} textAnchor="middle" fontSize={9} fill="var(--text-secondary)">{label}</text>
+              {barH > 16 && (
+                <text x={x + BAR_W / 2} y={y + 12} textAnchor="middle" fontSize={9} fill="#fff">{point.ticketsSold}</text>
+              )}
+            </g>
+          );
+        })}
+        <line x1={0} y1={H} x2={Math.max(totalW, 400)} y2={H} stroke="var(--border)" strokeWidth={1} />
+      </svg>
+      <p style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
+        Bar height = revenue · number inside bar = tickets sold · hover for details
+      </p>
+    </div>
+  );
+}
 
 export default function AnalyticsTab({ eventId }: { eventId: number }) {
   const { toast } = useToast();
   const [summary, setSummary] = useState<EventAnalyticsSummaryRes | null>(null);
   const [checkin, setCheckin] = useState<CheckinStatsRes | null>(null);
+  const [trend, setTrend] = useState<SalesTrendPointRes[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, c] = await Promise.all([eventAnalyticsApi.getSummary(eventId), eventAnalyticsApi.getCheckinStats(eventId)]);
+      const [s, c, t] = await Promise.all([
+        eventAnalyticsApi.getSummary(eventId),
+        eventAnalyticsApi.getCheckinStats(eventId),
+        eventAnalyticsApi.getSalesTrend(eventId),
+      ]);
       setSummary(s.data);
       setCheckin(c.data);
+      setTrend(t.data || []);
     } catch (err) { toast(err instanceof Error ? err.message : "Failed to load analytics", "error"); }
     finally { setLoading(false); }
   }, [eventId, toast]);
@@ -53,7 +103,14 @@ export default function AnalyticsTab({ eventId }: { eventId: number }) {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" style={{ marginTop: 20 }}>
+        <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Daily Sales Trend</h3></div>
+        <div className="card__body">
+          <SalesTrendChart data={trend} />
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 20 }}>
         <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Ticket Breakdown</h3></div>
         <div className="table-wrap">
           <table className="table">
@@ -91,10 +148,6 @@ export default function AnalyticsTab({ eventId }: { eventId: number }) {
           </div>
         </div>
       )}
-
-      <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 16 }}>
-        Per-day sales trends, check-in timestamps, and per-ticket-type check-in counts will appear here once booking and check-in data is available from the booking service.
-      </p>
     </div>
   );
 }

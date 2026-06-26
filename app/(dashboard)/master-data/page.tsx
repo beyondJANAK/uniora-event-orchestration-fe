@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { adminMasterDataApi } from "@/lib/api";
 import type { MasterDataReq, MasterDataRes, CurrencyReq, CurrencyRes, PaginatedRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
@@ -29,30 +30,13 @@ const TABS: Array<{ key: string; label: string; singular: string; hasIcon: boole
   { key: "ticketCategories", label: "Ticket Categories", singular: "Ticket Category", hasIcon: false, hasColor: true },
 ];
 
-export default function MasterDataPage() {
-  const [active, setActive] = useState<string>("eventTypes");
+function MasterDataContent() {
+  const searchParams = useSearchParams();
+  const active = searchParams.get("tab") ?? "eventTypes";
   const activeTab = TABS.find((t) => t.key === active);
 
   return (
-    <div className="page">
-      <div className="page__header-row">
-        <div>
-          <h1 className="page__title">Master Data</h1>
-          <p className="page__subtitle">Manage dropdown options used across events, venues, and tickets</p>
-        </div>
-      </div>
-
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button key={t.key} className={`tabs__tab ${active === t.key ? "tabs__tab--active" : ""}`} onClick={() => setActive(t.key)}>
-            {t.label}
-          </button>
-        ))}
-        <button className={`tabs__tab ${active === "currencies" ? "tabs__tab--active" : ""}`} onClick={() => setActive("currencies")}>
-          Currencies
-        </button>
-      </div>
-
+    <div className="md-page">
       {activeTab && (
         <MasterDataTab
           key={activeTab.key}
@@ -65,6 +49,14 @@ export default function MasterDataPage() {
       )}
       {active === "currencies" && <CurrencyTab />}
     </div>
+  );
+}
+
+export default function MasterDataPage() {
+  return (
+    <Suspense>
+      <MasterDataContent />
+    </Suspense>
   );
 }
 
@@ -112,57 +104,62 @@ function MasterDataTab({ group, label, singularLabel, hasIcon, hasColor }: {
   const colCount = 4 + (hasIcon ? 1 : 0) + (hasColor ? 1 : 0);
 
   return (
-    <div className="card">
-      <div style={{ padding: "14px 16px" }}>
-        <div className="toolbar">
+    <div className="md-content">
+      <div className="md-content__header">
+        <div>
+          <h2 className="md-content__title">{label}</h2>
+        </div>
+        <div className="md-content__toolbar">
           <div className="search-bar">
-            <div className="search-bar__icon"><Icon name="search" size={18} /></div>
+            <div className="search-bar__icon"><Icon name="search" size={16} /></div>
             <input type="text" className="form-input" placeholder={`Search ${label.toLowerCase()}…`} defaultValue={search} onChange={(e) => handleSearch(e.target.value)} />
           </div>
-          <div className="toolbar__right">
-            <button className="btn btn--outline btn--sm" onClick={fetchItems}><Icon name="refresh" size={16} /> Refresh</button>
-            <button className="btn btn--primary btn--sm" onClick={() => setEditItem("new")}><Icon name="plus" size={16} /> Add {singularLabel}</button>
-          </div>
+          <button className="btn btn--outline btn--sm" onClick={fetchItems}><Icon name="refresh" size={15} /></button>
+          <button className="btn btn--primary btn--sm" onClick={() => setEditItem("new")}><Icon name="plus" size={15} /> Add {singularLabel}</button>
         </div>
       </div>
-
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
-              <th>Name</th><th>Description</th>
+              <th>Name</th>
+              <th>Description</th>
               {hasIcon && <th>Icon</th>}
               {hasColor && <th>Color</th>}
-              <th>Order</th><th>Status</th><th style={{ width: 110 }}></th>
+              <th style={{ width: 80 }}>Order</th>
+              <th style={{ width: 100 }}>Status</th>
+              <th style={{ width: 96 }}></th>
             </tr>
           </thead>
           <tbody>
             {loading ? Array.from({ length: 5 }).map((_, i) => (
-              <tr key={i}>{Array.from({ length: colCount }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
+              <tr key={i}>{Array.from({ length: colCount }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 14, width: "70%", borderRadius: 4 }} /></td>))}</tr>
             )) : items.length === 0 ? (
-              <tr><td colSpan={colCount}><div className="empty-state"><Icon name="list" size={40} className="empty-state__icon" /><p className="empty-state__text">No {label.toLowerCase()} found</p></div></td></tr>
+              <tr><td colSpan={colCount}><div className="empty-state"><Icon name="list" size={36} className="empty-state__icon" /><p className="empty-state__text">No {label.toLowerCase()} found</p></div></td></tr>
             ) : items.map((item) => (
               <tr key={item.id}>
-                <td style={{ fontWeight: 500 }}>{item.name}</td>
-                <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{item.description || "—"}</td>
-                {hasIcon && <td style={{ fontSize: 13 }}>{item.iconName || "—"}</td>}
+                <td className="td--name">{item.name}</td>
+                <td className="td--secondary">{item.description || <span className="td--empty">—</span>}</td>
+                {hasIcon && <td className="td--secondary">{item.iconName || <span className="td--empty">—</span>}</td>}
                 {hasColor && (
                   <td>
                     {item.colorCode ? (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ width: 14, height: 14, borderRadius: 4, background: item.colorCode, border: "1px solid var(--border)", display: "inline-block" }} />
-                        {item.colorCode}
+                      <span className="color-swatch">
+                        <span className="color-swatch__dot" style={{ background: item.colorCode }} />
+                        <span className="td--secondary">{item.colorCode}</span>
                       </span>
-                    ) : "—"}
+                    ) : <span className="td--empty">—</span>}
                   </td>
                 )}
-                <td style={{ fontSize: 13 }}>{item.displayOrder}</td>
+                <td className="td--secondary td--center">{item.displayOrder}</td>
                 <td><span className={`badge ${item.active ? "badge--active" : "badge--inactive"}`}>{item.active ? "Active" : "Inactive"}</span></td>
-                <td style={{ display: "flex", gap: 6 }}>
-                  <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
-                  <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
-                    <Icon name={item.active ? "eye-off" : "check"} size={14} />
-                  </button>
+                <td>
+                  <div className="td--actions">
+                    <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
+                    <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
+                      <Icon name={item.active ? "eye-off" : "check"} size={14} />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -171,7 +168,7 @@ function MasterDataTab({ group, label, singularLabel, hasIcon, hasColor }: {
       </div>
 
       {!loading && items.length > 0 && (
-        <div className="pagination">
+        <div className="md-content__pagination">
           <span>Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalElements)} of {totalElements}</span>
           <div className="pagination__controls">
             <button className="pagination__btn" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="chevron-left" size={16} /></button>
@@ -297,40 +294,51 @@ function CurrencyTab() {
   }
 
   return (
-    <div className="card">
-      <div style={{ padding: "14px 16px" }}>
-        <div className="toolbar">
+    <div className="md-content">
+      <div className="md-content__header">
+        <div>
+          <h2 className="md-content__title">Currencies</h2>
+        </div>
+        <div className="md-content__toolbar">
           <div className="search-bar">
-            <div className="search-bar__icon"><Icon name="search" size={18} /></div>
+            <div className="search-bar__icon"><Icon name="search" size={16} /></div>
             <input type="text" className="form-input" placeholder="Search currencies…" defaultValue={search} onChange={(e) => handleSearch(e.target.value)} />
           </div>
-          <div className="toolbar__right">
-            <button className="btn btn--outline btn--sm" onClick={fetchItems}><Icon name="refresh" size={16} /> Refresh</button>
-            <button className="btn btn--primary btn--sm" onClick={() => setEditItem("new")}><Icon name="plus" size={16} /> Add Currency</button>
-          </div>
+          <button className="btn btn--outline btn--sm" onClick={fetchItems}><Icon name="refresh" size={15} /></button>
+          <button className="btn btn--primary btn--sm" onClick={() => setEditItem("new")}><Icon name="plus" size={15} /> Add Currency</button>
         </div>
       </div>
-
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Code</th><th>Name</th><th>Symbol</th><th>Default</th><th>Status</th><th style={{ width: 110 }}></th></tr></thead>
+          <thead>
+            <tr>
+              <th style={{ width: 90 }}>Code</th>
+              <th>Name</th>
+              <th style={{ width: 90 }}>Symbol</th>
+              <th style={{ width: 100 }}>Default</th>
+              <th style={{ width: 100 }}>Status</th>
+              <th style={{ width: 96 }}></th>
+            </tr>
+          </thead>
           <tbody>
             {loading ? Array.from({ length: 4 }).map((_, i) => (
-              <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
+              <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 14, width: "70%", borderRadius: 4 }} /></td>))}</tr>
             )) : items.length === 0 ? (
-              <tr><td colSpan={6}><div className="empty-state"><Icon name="list" size={40} className="empty-state__icon" /><p className="empty-state__text">No currencies found</p></div></td></tr>
+              <tr><td colSpan={6}><div className="empty-state"><Icon name="dollar" size={36} className="empty-state__icon" /><p className="empty-state__text">No currencies found</p></div></td></tr>
             ) : items.map((item) => (
               <tr key={item.id}>
-                <td style={{ fontWeight: 500 }}>{item.code}</td>
-                <td>{item.name}</td>
-                <td>{item.symbol || "—"}</td>
-                <td>{item.default ? <span className="badge badge--active">Default</span> : "—"}</td>
+                <td><span className="td--code">{item.code}</span></td>
+                <td className="td--name">{item.name}</td>
+                <td className="td--secondary">{item.symbol || <span className="td--empty">—</span>}</td>
+                <td>{item.default ? <span className="badge badge--customer">Default</span> : <span className="td--empty">—</span>}</td>
                 <td><span className={`badge ${item.active ? "badge--active" : "badge--inactive"}`}>{item.active ? "Active" : "Inactive"}</span></td>
-                <td style={{ display: "flex", gap: 6 }}>
-                  <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
-                  <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
-                    <Icon name={item.active ? "eye-off" : "check"} size={14} />
-                  </button>
+                <td>
+                  <div className="td--actions">
+                    <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
+                    <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
+                      <Icon name={item.active ? "eye-off" : "check"} size={14} />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -339,7 +347,7 @@ function CurrencyTab() {
       </div>
 
       {!loading && items.length > 0 && (
-        <div className="pagination">
+        <div className="md-content__pagination">
           <span>Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalElements)} of {totalElements}</span>
           <div className="pagination__controls">
             <button className="pagination__btn" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="chevron-left" size={16} /></button>

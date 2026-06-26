@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+"use client";
+
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import { useParams } from "next/navigation";
+import QRCode from "qrcode";
 import { bookingApi, publicEventApi, feedbackApi } from "@/lib/api";
 import { downloadReceiptPdf } from "@/lib/receipt-pdf";
 import type { BookingRes } from "@/lib/types";
@@ -21,6 +24,10 @@ export default function BookingDetailPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!bookingId) return;
@@ -32,16 +39,36 @@ export default function BookingDetailPage() {
     }).finally(() => setLoading(false));
   }, [bookingId]);
 
+  useEffect(() => {
+    if (booking?.bookingNumber && qrCanvasRef.current) {
+      QRCode.toCanvas(qrCanvasRef.current, booking.bookingNumber, { width: 120, margin: 1 });
+    }
+  }, [booking?.bookingNumber]);
+
   async function handleDownload() {
     setDownloading(true);
     try {
       const res = await bookingApi.getReceipt(bookingId);
-      downloadReceiptPdf(res.data);
+      await downloadReceiptPdf(res.data);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to generate receipt", "error");
     } finally {
       setDownloading(false);
     }
+  }
+
+  async function handleCancel() {
+    if (!window.confirm("Are you sure you want to cancel this booking?")) return;
+    setCancelling(true);
+    try {
+      await bookingApi.cancel(bookingId, cancelReason ? { reason: cancelReason } : undefined);
+      toast("Booking cancelled", "success");
+      const res = await bookingApi.getById(bookingId);
+      setBooking(res.data);
+      setShowCancelForm(false);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to cancel booking", "error");
+    } finally { setCancelling(false); }
   }
 
   async function handleFeedbackSubmit(e: FormEvent) {
@@ -95,9 +122,40 @@ export default function BookingDetailPage() {
           </div>
 
           {booking.status === "CONFIRMED" && (
-            <button className={`btn btn--primary ${downloading ? "btn--loading" : ""}`} disabled={downloading} onClick={handleDownload} style={{ marginTop: 16 }}>
-              <Icon name="download" size={16} /> Download Receipt
-            </button>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 16, flexWrap: "wrap" }}>
+              <div>
+                <button className={`btn btn--primary ${downloading ? "btn--loading" : ""}`} disabled={downloading} onClick={handleDownload}>
+                  <Icon name="download" size={16} /> Download Receipt
+                </button>
+                <p style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 6 }}>PDF includes QR code for verification</p>
+              </div>
+              <canvas ref={qrCanvasRef} style={{ borderRadius: 4, border: "1px solid var(--border)" }} />
+            </div>
+          )}
+
+          {(booking.status === "PENDING_PAYMENT" || booking.status === "CONFIRMED") && (
+            <div style={{ marginTop: 16 }}>
+              {!showCancelForm ? (
+                <button className="btn btn--outline btn--sm" onClick={() => setShowCancelForm(true)} style={{ color: "var(--error)" }}>
+                  Cancel Booking
+                </button>
+              ) : (
+                <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+                  <div className="form-group" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
+                    <label style={{ fontSize: 13 }}>Reason (optional)</label>
+                    <input type="text" className="form-input" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Why are you cancelling?" />
+                  </div>
+                  <button className={`btn btn--danger btn--sm ${cancelling ? "btn--loading" : ""}`} disabled={cancelling} onClick={handleCancel}>Confirm Cancel</button>
+                  <button className="btn btn--outline btn--sm" onClick={() => setShowCancelForm(false)}>Keep Booking</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {booking.status === "CANCELLED" && booking.cancelledAt && (
+            <p style={{ fontSize: 13, color: "var(--error)", marginTop: 12 }}>
+              Cancelled on {new Date(booking.cancelledAt).toLocaleDateString()}{booking.cancelledReason ? ` — ${booking.cancelledReason}` : ""}
+            </p>
           )}
         </div>
       </div>

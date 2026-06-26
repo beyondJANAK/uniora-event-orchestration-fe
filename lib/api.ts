@@ -20,10 +20,13 @@ import type {
   StaffSessionRes, StaffAssignmentRes,
   EventSearchReq, PublicEventListRes, PublicEventDetailRes,
   CreateBookingReq, InitiatePaymentReq, InitiatePaymentRes, BookingRes, BookingListRes, ReceiptRes,
+  CancelBookingReq, MarkRefundedReq,
   SubmitFeedbackReq, FeedbackRes, FeedbackSummaryRes,
   OrganizerRevenueSummaryRes, PayoutAccountReq, PayoutAccountRes,
   PlatformSettingReq, PlatformSettingRes, RecordPayoutReq, PayoutRes, OrganizerEarningsRes,
   AdminBookingFilterReq,
+  SalesTrendPointRes,
+  PlatformOverviewRes, MonthlyRevenueRes, TopEventRes, CategoryBreakdownRes, BookingStatusBreakdownRes,
 } from "./types";
 
 const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -37,6 +40,7 @@ const EVENT      = "/event/api/v1";
 const EVENT_ADMIN_MASTER = "/event/api/v1/admin/master";
 const EVENT_MASTER       = "/event/api/v1/master";
 const EVENT_ADMIN_EVENTS = "/event/api/v1/admin/events";
+const REPORT     = "/report/api/v1";
 
 // ════════════════════════════════════════
 //  Token helpers
@@ -624,6 +628,7 @@ export const staffLoginApi = {
 export const eventAnalyticsApi = {
   getSummary: (eventId: number) => api<EventAnalyticsSummaryRes>(`${EVENT}/events/${eventId}/analytics/summary`),
   getCheckinStats: (eventId: number) => api<CheckinStatsRes>(`${EVENT}/events/${eventId}/analytics/checkin-stats`),
+  getSalesTrend: (eventId: number) => api<SalesTrendPointRes[]>(`${EVENT}/events/${eventId}/analytics/sales-trend`),
 };
 
 // ════════════════════════════════════════
@@ -654,6 +659,8 @@ export const bookingApi = {
   getMine: () => api<BookingListRes[]>(`${EVENT}/bookings/my`),
   getById: (id: number) => api<BookingRes>(`${EVENT}/bookings/${id}`),
   getReceipt: (id: number) => api<ReceiptRes>(`${EVENT}/bookings/${id}/receipt`),
+  cancel: (id: number, data?: CancelBookingReq) =>
+    api<void>(`${EVENT}/bookings/${id}/cancel`, { method: "POST", body: { data: data ?? {} } }),
 };
 
 // ════════════════════════════════════════
@@ -689,6 +696,8 @@ export const adminBookingApi = {
       method: "POST",
       body: { data: { searchValue: filter.searchValue || "", status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
     }),
+  markRefunded: (id: number, data?: MarkRefundedReq) =>
+    api<BookingListRes>(`${EVENT}/admin/bookings/${id}/refund`, { method: "POST", body: { data: data ?? {} } }),
   getPlatformSettings: () => api<PlatformSettingRes>(`${EVENT}/admin/platform-settings`),
   updatePlatformSettings: (data: PlatformSettingReq) =>
     api<PlatformSettingRes>(`${EVENT}/admin/platform-settings`, { method: "PUT", body: { data } }),
@@ -696,4 +705,16 @@ export const adminBookingApi = {
     api<OrganizerEarningsRes>(`${EVENT}/admin/organizers/${organizerId}/earnings`),
   recordPayout: (organizerId: number, data: RecordPayoutReq) =>
     api<PayoutRes>(`${EVENT}/admin/organizers/${organizerId}/payouts`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Reporting (admin only)
+// ════════════════════════════════════════
+
+export const reportApi = {
+  getOverview: () => api<PlatformOverviewRes>(`${REPORT}/reports/overview`),
+  getRevenueTrend: () => api<MonthlyRevenueRes[]>(`${REPORT}/reports/revenue-trend`),
+  getTopEvents: () => api<TopEventRes[]>(`${REPORT}/reports/top-events`),
+  getCategoryBreakdown: () => api<CategoryBreakdownRes[]>(`${REPORT}/reports/category-breakdown`),
+  getBookingStatusBreakdown: () => api<BookingStatusBreakdownRes[]>(`${REPORT}/reports/booking-status-breakdown`),
 };

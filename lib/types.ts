@@ -273,6 +273,14 @@ export interface NavItem {
   roles?: string[];
 }
 
+export interface NavSection {
+  /** Section header label — omit for the top unlabelled group */
+  label?: string;
+  items: NavItem[];
+  /** Suppress the top border-divider that normally separates sections */
+  noDivider?: boolean;
+}
+
 // ════════════════════════════════════════════════════════════════
 //  Event Management Service
 //  Note: backend booleans named isXxx (e.g. isActive, isFree) are
@@ -492,6 +500,7 @@ export interface EventSearchReq extends SearchFilter {
   maxPrice?: number;
   isFree?: boolean;
   isFeatured?: boolean;
+  organizerId?: number;
   sortBy?: "PRICE" | "POPULARITY";
 }
 
@@ -510,6 +519,9 @@ export interface PublicEventListRes {
   featured: boolean;
   free: boolean;
   minPrice: number | null;
+  organizerName?: string | null;
+  organizerId?: number | null;
+  organizerProfileImageId?: number | null;
 }
 
 export interface PublicEventDetailRes {
@@ -889,6 +901,8 @@ export interface BookingRes {
   contactPhone: string | null;
   expiresAt: string | null;
   createdDate: string;
+  cancelledAt: string | null;
+  cancelledReason: string | null;
   items: BookingItemRes[];
   latestPayment: PaymentRes | null;
 }
@@ -903,6 +917,18 @@ export interface BookingListRes {
   totalAmount: number;
   status: BookingStatusType;
   createdDate: string;
+  cancelledAt: string | null;
+  cancelledReason: string | null;
+  refundedAt: string | null;
+  refundNote: string | null;
+}
+
+export interface CancelBookingReq {
+  reason?: string;
+}
+
+export interface MarkRefundedReq {
+  note?: string;
 }
 
 export interface InitiatePaymentRes {
@@ -1005,4 +1031,58 @@ export interface OrganizerEarningsRes {
 
 export interface AdminBookingFilterReq extends SearchFilter {
   status?: string;
+}
+
+// ── Sales Trend ──
+
+export interface SalesTrendPointRes {
+  date: string;
+  ticketsSold: number;
+  revenue: number;
+}
+
+// ── Reporting ──
+
+export interface PlatformOverviewRes {
+  totalEvents: number;
+  publishedEvents: number;
+  completedEvents: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  cancelledBookings: number;
+  refundedBookings: number;
+  totalGrossRevenue: number;
+  totalPlatformFees: number;
+  totalOrganizerPayouts: number;
+  pendingOrganizerEarnings: number;
+  totalPayouts: number;
+}
+
+export interface MonthlyRevenueRes {
+  month: string;
+  bookingCount: number;
+  grossRevenue: number;
+  platformFees: number;
+  organizerNet: number;
+}
+
+export interface TopEventRes {
+  eventId: number;
+  eventTitle: string;
+  organizerName: string | null;
+  confirmedBookings: number;
+  grossRevenue: number;
+  platformFees: number;
+}
+
+export interface CategoryBreakdownRes {
+  categoryName: string;
+  eventCount: number;
+  bookingCount: number;
+  revenue: number;
+}
+
+export interface BookingStatusBreakdownRes {
+  status: string;
+  count: number;
 }

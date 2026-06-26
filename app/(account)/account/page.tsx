@@ -28,7 +28,7 @@ export default function AccountProfilePage() {
       if (res.data.profileImageId) {
         storageApi.getDocumentFile(res.data.profileImageId)
           .then((file) => { if (!cancelled) setExistingImageUrl(file.url); })
-          .catch(() => { /* fall back to upload prompt */ });
+          .catch(() => {});
       }
     }).catch((err) => {
       toast(err instanceof Error ? err.message : "Failed to load profile", "error");
@@ -69,19 +69,71 @@ export default function AccountProfilePage() {
   }
 
   return (
-    <div className="card">
-      <div className="card__body">
-        <div style={{ display: "grid", gap: 16, maxWidth: 480, marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-            <span style={{ color: "var(--text-tertiary)" }}>Username</span>
-            <span style={{ fontWeight: 500 }}>@{user?.username}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-            <span style={{ color: "var(--text-tertiary)" }}>Email</span>
-            <span style={{ fontWeight: 500 }}>{email || "—"}</span>
-          </div>
+    <div className="account-profile">
+      {/* Avatar section */}
+      <div className="account-profile__avatar-section">
+        <div className="account-profile__avatar-wrap">
+          {currentImageUrl ? (
+            <img
+              src={currentImageUrl}
+              alt="Profile"
+              className="account-profile__avatar-img"
+              onClick={() => setImagePreviewOpen(true)}
+              style={{ cursor: "pointer" }}
+            />
+          ) : (
+            <div className="account-profile__avatar-placeholder">
+              {user?.fullName?.charAt(0) || "U"}
+            </div>
+          )}
+          <label htmlFor="profile-pic-input" className="account-profile__avatar-edit" title="Change photo">
+            <Icon name="edit" size={14} />
+            <input
+              id="profile-pic-input"
+              ref={fileRef}
+              type="file"
+              accept=".jpg,.jpeg,.png"
+              className="file-upload-input"
+              onChange={handleImageChange}
+            />
+          </label>
         </div>
-        <form onSubmit={handleProfileSubmit} style={{ maxWidth: 400 }}>
+        <div className="account-profile__avatar-info">
+          <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+            JPG or PNG · Max 5MB
+          </p>
+          {imageFile && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                setImageFile(null);
+                setImagePreview(null);
+                if (fileRef.current) fileRef.current.value = "";
+              }}
+            >
+              <Icon name="x" size={13} /> Remove
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Info grid */}
+      <div className="account-profile__info-grid">
+        <div className="account-profile__info-item">
+          <span className="account-profile__info-label">Username</span>
+          <span className="account-profile__info-value">@{user?.username}</span>
+        </div>
+        <div className="account-profile__info-item">
+          <span className="account-profile__info-label">Email</span>
+          <span className="account-profile__info-value">{email || "—"}</span>
+        </div>
+      </div>
+
+      {/* Edit form */}
+      <form onSubmit={handleProfileSubmit} className="account-profile__form">
+        <h3 className="account-profile__form-title">Edit Profile</h3>
+        <div className="form-row">
           <div className="form-group">
             <label>Full Name</label>
             <input type="text" className="form-input"
@@ -96,36 +148,14 @@ export default function AccountProfilePage() {
               onChange={(e) => setProfileForm({ ...profileForm, phoneNumber: e.target.value })}
               placeholder="Phone number" />
           </div>
-          <div className="form-group">
-            <label>Profile Picture</label>
-            {currentImageUrl ? (
-              <div className="file-upload-selected">
-                <img src={currentImageUrl} alt="Preview" style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", cursor: "pointer" }}
-                  onClick={() => setImagePreviewOpen(true)} title="Click to preview" />
-                <span className="file-upload-selected__name" style={{ cursor: "pointer" }} onClick={() => setImagePreviewOpen(true)}>
-                  {imageFile?.name || "Current photo"}
-                </span>
-                <button type="button" className="file-upload-selected__remove"
-                  onClick={() => { setImageFile(null); setImagePreview(null); setExistingImageUrl(null); if (fileRef.current) fileRef.current.value = ""; }}>
-                  <Icon name="x" size={13} />
-                </button>
-              </div>
-            ) : (
-              <label className="file-upload-label" htmlFor="profile-image-upload" style={{ padding: "12px 16px" }}>
-                <Icon name="upload" size={16} />
-                <span style={{ fontSize: 13 }}>Click to upload a photo</span>
-                <input id="profile-image-upload" ref={fileRef} type="file"
-                  className="file-upload-input" accept=".jpg,.jpeg,.png"
-                  onChange={handleImageChange} />
-              </label>
-            )}
-          </div>
-          <button type="submit" className={`btn btn--primary ${profileLoading ? "btn--loading" : ""}`}
-            disabled={profileLoading}>
-            <Icon name="user" size={16} /> Update Profile
-          </button>
-        </form>
-      </div>
+        </div>
+        <button type="submit"
+          className={`btn btn--primary ${profileLoading ? "btn--loading" : ""}`}
+          disabled={profileLoading}>
+          <Icon name="check" size={16} /> Save Changes
+        </button>
+      </form>
+
       <Modal open={imagePreviewOpen} onClose={() => setImagePreviewOpen(false)} title="Profile Picture" width="min(92vw, 420px)">
         {currentImageUrl && (
           <img src={currentImageUrl} alt="Profile" style={{ width: "100%", borderRadius: "var(--radius-sm)", display: "block" }} />

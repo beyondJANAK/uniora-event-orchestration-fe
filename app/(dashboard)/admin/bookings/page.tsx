@@ -6,6 +6,7 @@ import type { BookingListRes, PaginatedRes } from "@/lib/types";
 import { BOOKING_STATUSES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
+import Modal from "@/components/modal";
 
 const STATUS_TABS: Array<{ label: string; value: string | null }> = [
   { label: "All", value: null },
@@ -15,7 +16,10 @@ const STATUS_TABS: Array<{ label: string; value: string | null }> = [
 function statusBadge(s: string) {
   if (s === "CONFIRMED") return "badge badge--active";
   if (s === "PENDING_PAYMENT") return "badge badge--pending";
-  return "badge badge--rejected";
+  if (s === "EXPIRED") return "badge badge--inactive";
+  if (s === "CANCELLED") return "badge badge--default";
+  if (s === "REFUNDED") return "badge badge--customer";
+  return "badge badge--default";
 }
 
 export default function AdminBookingsPage() {
@@ -28,6 +32,9 @@ export default function AdminBookingsPage() {
   const [pageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
+  const [refundModal, setRefundModal] = useState<BookingListRes | null>(null);
+  const [refundNote, setRefundNote] = useState("");
+  const [refunding, setRefunding] = useState(false);
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
@@ -48,6 +55,20 @@ export default function AdminBookingsPage() {
   function handleSearch(v: string) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => { setSearch(v); setPage(1); }, 400);
+  }
+
+  async function handleMarkRefunded() {
+    if (!refundModal) return;
+    setRefunding(true);
+    try {
+      await adminBookingApi.markRefunded(refundModal.id, refundNote ? { note: refundNote } : undefined);
+      toast("Booking marked as refunded", "success");
+      setRefundModal(null);
+      setRefundNote("");
+      fetchBookings();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed", "error");
+    } finally { setRefunding(false); }
   }
 
   return (
@@ -95,7 +116,16 @@ export default function AdminBookingsPage() {
                   <td style={{ fontSize: 13 }}>{b.eventTitle || "—"}</td>
                   <td style={{ fontSize: 13 }}>{b.contactName}<br /><span style={{ color: "var(--text-tertiary)" }}>{b.contactEmail}</span></td>
                   <td>{b.totalAmount === 0 ? "Free" : b.totalAmount.toFixed(2)}</td>
-                  <td><span className={statusBadge(b.status)}>{b.status.replace(/_/g, " ")}</span></td>
+                  <td>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                      <span className={statusBadge(b.status)}>{b.status.replace(/_/g, " ")}</span>
+                      {b.status === "CANCELLED" && (
+                        <button className="btn btn--outline btn--sm" style={{ fontSize: 11 }} onClick={() => { setRefundModal(b); setRefundNote(""); }}>
+                          Mark Refunded
+                        </button>
+                      )}
+                    </div>
+                  </td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{new Date(b.createdDate).toLocaleDateString()}</td>
                 </tr>
               ))}
@@ -114,6 +144,21 @@ export default function AdminBookingsPage() {
           </div>
         )}
       </div>
+
+      <Modal open={!!refundModal} onClose={() => setRefundModal(null)} title="Mark as Refunded">
+        <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
+          Confirm that <strong>{refundModal?.bookingNumber}</strong> has been refunded to the customer.
+          Do this only after the actual money transfer is complete.
+        </p>
+        <div className="form-group">
+          <label>Refund note (optional)</label>
+          <input type="text" className="form-input" value={refundNote} onChange={(e) => setRefundNote(e.target.value)} placeholder="e.g. eSewa reverse txn #123456" />
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button className="btn btn--outline" onClick={() => setRefundModal(null)}>Cancel</button>
+          <button className={`btn btn--primary ${refunding ? "btn--loading" : ""}`} disabled={refunding} onClick={handleMarkRefunded}>Confirm Refund</button>
+        </div>
+      </Modal>
     </div>
   );
 }

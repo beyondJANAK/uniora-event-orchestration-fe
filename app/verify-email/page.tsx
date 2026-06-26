@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authApi } from "@/lib/api";
 import Icon from "@/components/icon";
-import Logo from "@/components/logo";
+import AuthShell from "@/components/auth-shell";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -32,35 +32,48 @@ export default function VerifyEmailPage() {
   }, [router]);
 
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <div className="login-card__brand">
-          <div className="login-card__brand-icon"><Logo /></div>
-          <h1>Email Verification</h1>
-        </div>
-
+    <AuthShell>
+      <div style={{ textAlign: "center", paddingTop: 8 }}>
         {status === "loading" && (
-          <p style={{ textAlign: "center", color: "var(--text-secondary)" }}>Verifying your email...</p>
+          <>
+            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--bg-subtle)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px", animation: "pulse 1.4s ease-in-out infinite" }}>
+              <Icon name="mail" size={24} />
+            </div>
+            <h1 className="auth-form-heading">Verifying Email</h1>
+            <p className="auth-form-sub">Please wait while we confirm your email address…</p>
+          </>
         )}
 
         {status === "success" && (
-          <div className="login-card__success">
-            <Icon name="check" size={16} />
-            Email verified successfully! Redirecting to sign in…
-          </div>
+          <>
+            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--success-light)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
+              <Icon name="check" size={24} />
+            </div>
+            <h1 className="auth-form-heading">Email Verified!</h1>
+            <div className="auth-alert auth-alert--success" style={{ textAlign: "left", marginTop: 16 }}>
+              <Icon name="check" size={15} />
+              Email verified successfully! Redirecting you to sign in…
+            </div>
+          </>
         )}
 
         {status === "error" && (
-          <div className="login-card__error">
-            <Icon name="alert-circle" size={16} />
-            {message || "Verification failed. The link may have expired."}
-          </div>
+          <>
+            <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--error-light, #fee2e2)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
+              <Icon name="alert-circle" size={24} />
+            </div>
+            <h1 className="auth-form-heading">Verification Failed</h1>
+            <div className="auth-alert auth-alert--error" style={{ textAlign: "left", marginTop: 16 }}>
+              <Icon name="alert-circle" size={15} />
+              {message || "Verification failed. The link may have expired."}
+            </div>
+          </>
         )}
 
-        <p style={{ textAlign: "center", marginTop: 20, fontSize: 14, color: "var(--text-secondary)" }}>
-          <Link href="/login" style={{ color: "var(--accent)", fontWeight: 500 }}>Go to Sign In</Link>
+        <p className="auth-form-footer" style={{ marginTop: 28 }}>
+          <Link href="/login">← Go to Sign In</Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }

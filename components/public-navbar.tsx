@@ -10,7 +10,8 @@ import Logo from "./logo";
 
 const LINKS = [
   { href: "/", label: "Home" },
-  { href: "/events", label: "Events" },
+  { href: "/events/featured", label: "Featured" },
+  { href: "/events/upcoming", label: "Upcoming" },
   { href: "/about", label: "About" },
 ];
 
@@ -19,7 +20,14 @@ export default function PublicNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -29,44 +37,59 @@ export default function PublicNavbar() {
     return () => document.removeEventListener("mousedown", h);
   }, []);
 
-  const accountHref = user?.userType === "CUSTOMER" ? "/account" : "/dashboard";
-  const accountLabel = user?.userType === "CUSTOMER" ? "My Account" : "Dashboard";
+  const isCustomer = user?.userType === "CUSTOMER";
+  const accountHref = isCustomer ? "/account" : "/dashboard";
+  const accountLabel = isCustomer ? "My Profile" : "Dashboard";
 
   return (
     <>
-      <header className="public-navbar">
+      <header className={`public-navbar${scrolled ? " public-navbar--scrolled" : ""}`}>
         <Link href="/" className="public-navbar__logo">
-          <span className="public-navbar__logo-icon"><Logo /></span>
-          Uniora
+          <span className="public-navbar__logo-icon">
+            <Logo variant="black" />
+          </span>
+          <span className="public-navbar__logo-text">Uniora</span>
         </Link>
 
         <nav className="public-navbar__links">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href}
-              className={`public-navbar__link ${pathname === l.href ? "public-navbar__link--active" : ""}`}>
-              {l.label}
-            </Link>
-          ))}
+          {LINKS.map((l) => {
+            const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+            return (
+              <Link key={l.href} href={l.href}
+                className={`public-navbar__link${active ? " public-navbar__link--active" : ""}`}>
+                {l.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="public-navbar__actions">
           {user ? (
             <div style={{ position: "relative" }} ref={ref}>
-              <button className="topbar__profile-btn" onClick={() => setDropdownOpen((o) => !o)}>
-                <Avatar profileImageId={user.profileImageId} fallbackText={user.fullName?.charAt(0) || "U"} className="topbar__profile-avatar" />
-                <span className="topbar__profile-name">{user.fullName}</span>
-                <Icon name="chevron-down" size={16} />
+              <button className="public-navbar__user-btn" onClick={() => setDropdownOpen((o) => !o)}>
+                <Avatar
+                  profileImageId={user.profileImageId}
+                  fallbackText={user.fullName?.charAt(0) || "U"}
+                  className="public-navbar__avatar"
+                />
+                <span className="public-navbar__user-name">{user.fullName?.split(" ")[0]}</span>
+                <Icon name="chevron-down" size={15} />
               </button>
               {dropdownOpen && (
-                <div className="topbar__dropdown">
+                <div className="topbar__dropdown" style={{ minWidth: 200 }}>
                   <div className="topbar__dropdown-header">
                     <p className="topbar__dropdown-name">{user.fullName}</p>
                     <p className="topbar__dropdown-role">{user.role}</p>
                   </div>
                   <div className="topbar__dropdown-divider" />
-                  <Link href={accountHref} className="topbar__dropdown-item">
+                  <Link href={accountHref} className="topbar__dropdown-item" onClick={() => setDropdownOpen(false)}>
                     <Icon name="user" size={16} /> {accountLabel}
                   </Link>
+                  {isCustomer && (
+                    <Link href="/my-bookings" className="topbar__dropdown-item" onClick={() => setDropdownOpen(false)}>
+                      <Icon name="ticket" size={16} /> My Bookings
+                    </Link>
+                  )}
                   <button className="topbar__dropdown-item topbar__dropdown-item--danger" onClick={logout}>
                     <Icon name="log-out" size={16} /> Logout
                   </button>
@@ -79,18 +102,42 @@ export default function PublicNavbar() {
               <Link href="/register" className="btn btn--accent btn--sm">Sign up</Link>
             </>
           )}
-          <button className="public-navbar__menu-btn" onClick={() => setMobileOpen((o) => !o)}>
+          <button className="public-navbar__menu-btn" onClick={() => setMobileOpen((o) => !o)}
+            aria-label="Menu">
             <Icon name={mobileOpen ? "x" : "menu"} size={22} />
           </button>
         </div>
       </header>
 
-      <div className={`public-navbar__mobile ${mobileOpen ? "public-navbar__mobile--open" : ""}`}>
+      {/* Mobile menu */}
+      <div className={`public-navbar__mobile${mobileOpen ? " public-navbar__mobile--open" : ""}`}>
         {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className="public-navbar__link" onClick={() => setMobileOpen(false)}>
+          <Link key={l.href} href={l.href} className="public-navbar__mobile-link"
+            onClick={() => setMobileOpen(false)}>
             {l.label}
           </Link>
         ))}
+        <div className="public-navbar__mobile-divider" />
+        {user ? (
+          <>
+            <Link href={accountHref} className="public-navbar__mobile-link" onClick={() => setMobileOpen(false)}>
+              {accountLabel}
+            </Link>
+            {isCustomer && (
+              <Link href="/my-bookings" className="public-navbar__mobile-link" onClick={() => setMobileOpen(false)}>
+                My Bookings
+              </Link>
+            )}
+            <button className="public-navbar__mobile-link public-navbar__mobile-link--danger" onClick={() => { logout(); setMobileOpen(false); }}>
+              Logout
+            </button>
+          </>
+        ) : (
+          <div style={{ display: "flex", gap: 10, padding: "4px 0" }}>
+            <Link href="/login" className="btn btn--outline btn--sm" onClick={() => setMobileOpen(false)}>Log in</Link>
+            <Link href="/register" className="btn btn--accent btn--sm" onClick={() => setMobileOpen(false)}>Sign up</Link>
+          </div>
+        )}
       </div>
     </>
   );

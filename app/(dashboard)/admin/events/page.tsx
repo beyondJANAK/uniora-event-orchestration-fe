@@ -137,10 +137,12 @@ export default function AdminEventsPage() {
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(e.startDate)} – {fmtDate(e.endDate)}</td>
                   <td><span className={statusBadge(e.status)}>{e.status.replace(/_/g, " ")}</span></td>
                   <td style={{ fontSize: 13 }}>{e.totalBooked}{e.maxCapacity ? ` / ${e.maxCapacity}` : ""}</td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    <button className="btn btn--outline btn--sm" onClick={() => openDetail(e.id)} title="View details"><Icon name="eye" size={14} /></button>
-                    <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Unfeature" : "Feature"}><Icon name="star" size={14} /></button>
-                    <button className="btn btn--outline btn--sm" onClick={() => setStatusModal(e)} title="Force status change"><Icon name="edit" size={14} /></button>
+                  <td>
+                    <div className="td--actions">
+                      <button className="btn btn--outline btn--sm" onClick={() => openDetail(e.id)} title="View details"><Icon name="eye" size={14} /></button>
+                      <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Unfeature" : "Feature"}><Icon name="star" size={14} /></button>
+                      <button className="btn btn--outline btn--sm" onClick={() => setStatusModal(e)} title="Force status change"><Icon name="edit" size={14} /></button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -190,11 +192,11 @@ export default function AdminEventsPage() {
                 <span style={{ fontWeight: 500, textAlign: "right" }}>{v}</span>
               </div>
             ))}
-            {detailModal.tags.length > 0 && (
+            {(detailModal.tags ?? []).length > 0 && (
               <div>
                 <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-tertiary)", textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>Tags</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {detailModal.tags.map((t) => <span key={t} className="badge badge--default">{t}</span>)}
+                  {(detailModal.tags ?? []).map((t) => <span key={t} className="badge badge--default">{t}</span>)}
                 </div>
               </div>
             )}

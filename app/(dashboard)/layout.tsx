@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { navigation } from "@/lib/navigation";
 import Sidebar from "@/components/sidebar";
 import Header from "@/components/header";
+import MasterDataSidebar from "@/components/master-data-sidebar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -14,14 +15,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const showSubSidebar = pathname.startsWith("/master-data");
+
   useEffect(() => {
     if (loading) return;
     if (!user) { router.replace("/login"); return; }
     if (user.userType === "CUSTOMER") { router.replace("/account"); return; }
 
-    const matchedRoute = navigation.find(
-      (item) => item.href !== "/dashboard" && pathname.startsWith(item.href)
-    );
+    const matchedRoute = navigation
+      .flatMap((s) => s.items)
+      .find((item) => item.href !== "/dashboard" && pathname.startsWith(item.href));
     if (matchedRoute?.roles && !matchedRoute.roles.includes(user.userType)) {
       router.replace("/dashboard");
     }
@@ -34,10 +37,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   );
   if (!user || user.userType === "CUSTOMER") return null;
 
+  const layoutClass = [
+    "layout",
+    collapsed ? "layout--collapsed" : "",
+    showSubSidebar ? "layout--sub-sidebar" : "",
+  ].filter(Boolean).join(" ");
+
   return (
-    <div className={`layout ${collapsed ? "layout--collapsed" : ""}`}>
+    <div className={layoutClass}>
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen}
         onToggle={() => { setCollapsed(!collapsed); setMobileOpen(false); }} />
+      {showSubSidebar && (
+        <Suspense>
+          <MasterDataSidebar />
+        </Suspense>
+      )}
       {mobileOpen && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.4)", zIndex: 45 }}
           onClick={() => setMobileOpen(false)} />

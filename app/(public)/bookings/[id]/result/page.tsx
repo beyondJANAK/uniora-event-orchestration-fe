@@ -26,7 +26,7 @@ export default function BookingResultPage() {
     setDownloading(true);
     try {
       const res = await bookingApi.getReceipt(bookingId);
-      downloadReceiptPdf(res.data);
+      await downloadReceiptPdf(res.data);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to generate receipt", "error");
     } finally {
