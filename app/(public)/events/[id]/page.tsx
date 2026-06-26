@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { publicEventApi, publicFileUrl } from "@/lib/api";
-import type { PublicEventDetailRes, EventScheduleRes } from "@/lib/types";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { publicEventApi, publicFileUrl, feedbackApi } from "@/lib/api";
+import type { PublicEventDetailRes, EventScheduleRes, FeedbackRes, FeedbackSummaryRes } from "@/lib/types";
+import { useAuth } from "@/lib/auth-context";
 import Icon from "@/components/icon";
 
 function formatDate(d: string) {
@@ -28,6 +29,8 @@ function groupSchedule(schedule: EventScheduleRes[]) {
 
 export default function EventDetailPage() {
   const params = useParams();
+  const router = useRouter();
+  const { user } = useAuth();
   const eventId = Number(params.id);
   const [event, setEvent] = useState<PublicEventDetailRes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +38,9 @@ export default function EventDetailPage() {
   const [lightboxImage, setLightboxImage] = useState<number | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
+  const [feedback, setFeedback] = useState<FeedbackRes[]>([]);
+  const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummaryRes | null>(null);
 
   useEffect(() => {
     if (!eventId) return;
@@ -42,7 +48,28 @@ export default function EventDetailPage() {
       .then((res) => setEvent(res.data))
       .catch((err) => setError(err instanceof Error ? err.message : "Event not found"))
       .finally(() => setLoading(false));
+    feedbackApi.listForEvent(eventId).then((res) => setFeedback(res.data)).catch(() => {});
+    feedbackApi.getSummary(eventId).then((res) => setFeedbackSummary(res.data)).catch(() => {});
   }, [eventId]);
+
+  const totalSelected = useMemo(() => Object.values(quantities).reduce((a, b) => a + b, 0), [quantities]);
+
+  function setQty(ticketTypeId: number, qty: number, max: number) {
+    setQuantities((prev) => ({ ...prev, [ticketTypeId]: Math.max(0, Math.min(qty, max)) }));
+  }
+
+  function handleProceed() {
+    if (!user) {
+      router.push(`/login?next=/events/${eventId}`);
+      return;
+    }
+    const items = Object.entries(quantities)
+      .filter(([, qty]) => qty > 0)
+      .map(([ticketTypeId, quantity]) => ({ ticketTypeId: Number(ticketTypeId), quantity }));
+    if (items.length === 0) return;
+    sessionStorage.setItem(`checkout:${eventId}`, JSON.stringify(items));
+    router.push(`/events/${eventId}/checkout`);
+  }
 
   function handleShare() {
     navigator.clipboard.writeText(window.location.href).then(() => {
@@ -199,6 +226,26 @@ export default function EventDetailPage() {
             </div>
           )}
 
+          {(feedbackSummary && feedbackSummary.totalCount > 0) && (
+            <div className="event-detail__section">
+              <h2>Reviews</h2>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+                <Icon name="star" size={18} />
+                <span style={{ fontWeight: 600 }}>{feedbackSummary.averageRating.toFixed(1)}</span>
+                <span style={{ color: "var(--text-secondary)", fontSize: 14 }}>({feedbackSummary.totalCount} review{feedbackSummary.totalCount === 1 ? "" : "s"})</span>
+              </div>
+              {feedback.map((f) => (
+                <div key={f.id} style={{ marginBottom: 16, paddingBottom: 16, borderBottom: "1px solid var(--border)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                    <span style={{ fontWeight: 600, fontSize: 14 }}>{f.customerName}</span>
+                    <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{"★".repeat(f.rating)}{"☆".repeat(5 - f.rating)}</span>
+                  </div>
+                  {f.comment && <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>{f.comment}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
           {(event.cancellationPolicy || event.termsAndConditions) && (
             <div className="event-detail__section">
               <h2>Policies</h2>
@@ -235,13 +282,22 @@ export default function EventDetailPage() {
                     <div className="ticket-row__meta">
                       {t.soldOut ? "Sold out" : `${t.availableQuantity} left`}
                     </div>
+                    <div className="ticket-row__price">{t.price === 0 ? "Free" : `${event.currencyCode || ""} ${t.price}`}</div>
                   </div>
-                  <div className="ticket-row__price">{t.price === 0 ? "Free" : `${event.currencyCode || ""} ${t.price}`}</div>
+                  {!t.soldOut && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <button className="btn btn--outline btn--sm" onClick={() => setQty(t.id, (quantities[t.id] || 0) - 1, t.availableQuantity)}>-</button>
+                      <span style={{ minWidth: 20, textAlign: "center" }}>{quantities[t.id] || 0}</span>
+                      <button className="btn btn--outline btn--sm" onClick={() => setQty(t.id, (quantities[t.id] || 0) + 1, Math.min(t.availableQuantity, t.maxPerOrder || t.availableQuantity))}>+</button>
+                    </div>
+                  )}
                 </div>
               ))
             )}
-            <button className="btn btn--accent btn--block" style={{ marginTop: 16 }} disabled>
-              {allSoldOut ? "Sold Out" : "Book Now — Coming Soon"}
+            <button className="btn btn--accent btn--block" style={{ marginTop: 16 }}
+              disabled={allSoldOut || activeTickets.length === 0 || Boolean(salesNotOpen) || Boolean(salesClosed) || totalSelected === 0}
+              onClick={handleProceed}>
+              {allSoldOut ? "Sold Out" : totalSelected > 0 ? `Proceed to Checkout (${totalSelected})` : "Select Tickets"}
             </button>
           </div>
         )}

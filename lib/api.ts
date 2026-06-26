@@ -19,6 +19,11 @@ import type {
   StaffAccessInfoRes, EventAnalyticsSummaryRes, CheckinStatsRes,
   StaffSessionRes, StaffAssignmentRes,
   EventSearchReq, PublicEventListRes, PublicEventDetailRes,
+  CreateBookingReq, InitiatePaymentReq, InitiatePaymentRes, BookingRes, BookingListRes, ReceiptRes,
+  SubmitFeedbackReq, FeedbackRes, FeedbackSummaryRes,
+  OrganizerRevenueSummaryRes, PayoutAccountReq, PayoutAccountRes,
+  PlatformSettingReq, PlatformSettingRes, RecordPayoutReq, PayoutRes, OrganizerEarningsRes,
+  AdminBookingFilterReq,
 } from "./types";
 
 const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -635,4 +640,60 @@ export const adminEventApi = {
   toggleFeatured: (id: number) => api<number>(`${EVENT_ADMIN_EVENTS}/${id}/feature`, { method: "PATCH" }),
   forceStatus: (id: number, data: ForceStatusChangeReq) =>
     api<number>(`${EVENT_ADMIN_EVENTS}/${id}/status`, { method: "PATCH", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Bookings & Payments (customer)
+// ════════════════════════════════════════
+
+export const bookingApi = {
+  create: (data: CreateBookingReq) =>
+    api<BookingRes>(`${EVENT}/bookings`, { method: "POST", body: { data } }),
+  initiatePayment: (bookingId: number, data: InitiatePaymentReq) =>
+    api<InitiatePaymentRes>(`${EVENT}/bookings/${bookingId}/initiate-payment`, { method: "POST", body: { data } }),
+  getMine: () => api<BookingListRes[]>(`${EVENT}/bookings/my`),
+  getById: (id: number) => api<BookingRes>(`${EVENT}/bookings/${id}`),
+  getReceipt: (id: number) => api<ReceiptRes>(`${EVENT}/bookings/${id}/receipt`),
+};
+
+// ════════════════════════════════════════
+//  Event Feedback (public read, customer write)
+// ════════════════════════════════════════
+
+export const feedbackApi = {
+  listForEvent: (eventId: number) => api<FeedbackRes[]>(`${EVENT}/events/${eventId}/feedback`, { auth: false }),
+  getSummary: (eventId: number) => api<FeedbackSummaryRes>(`${EVENT}/events/${eventId}/feedback/summary`, { auth: false }),
+  submit: (eventId: number, data: SubmitFeedbackReq) =>
+    api<number>(`${EVENT}/events/${eventId}/feedback/submit`, { method: "POST", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Organizer Revenue & Payout Account
+// ════════════════════════════════════════
+
+export const organizerRevenueApi = {
+  getSummary: () => api<OrganizerRevenueSummaryRes>(`${EVENT}/organizer/revenue/summary`),
+  getEventBookings: (eventId: number) => api<BookingListRes[]>(`${EVENT}/organizer/revenue/events/${eventId}/bookings`),
+  getPayoutAccount: () => api<PayoutAccountRes>(`${EVENT}/organizer/payout-account`),
+  savePayoutAccount: (data: PayoutAccountReq) =>
+    api<PayoutAccountRes>(`${EVENT}/organizer/payout-account`, { method: "PUT", body: { data } }),
+};
+
+// ════════════════════════════════════════
+//  Admin — Bookings, Platform Settings, Payouts
+// ════════════════════════════════════════
+
+export const adminBookingApi = {
+  listAll: (filter: AdminBookingFilterReq = {}) =>
+    api<PaginatedRes<BookingListRes>>(`${EVENT}/admin/bookings`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+  getPlatformSettings: () => api<PlatformSettingRes>(`${EVENT}/admin/platform-settings`),
+  updatePlatformSettings: (data: PlatformSettingReq) =>
+    api<PlatformSettingRes>(`${EVENT}/admin/platform-settings`, { method: "PUT", body: { data } }),
+  getOrganizerEarnings: (organizerId: number) =>
+    api<OrganizerEarningsRes>(`${EVENT}/admin/organizers/${organizerId}/earnings`),
+  recordPayout: (organizerId: number, data: RecordPayoutReq) =>
+    api<PayoutRes>(`${EVENT}/admin/organizers/${organizerId}/payouts`, { method: "POST", body: { data } }),
 };

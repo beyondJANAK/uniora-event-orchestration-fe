@@ -9,6 +9,7 @@ import Icon from "@/components/icon";
 
 const TABS = [
   { href: "/account", label: "Profile" },
+  { href: "/account/bookings", label: "My Bookings" },
   { href: "/account/security", label: "Security" },
 ];
 

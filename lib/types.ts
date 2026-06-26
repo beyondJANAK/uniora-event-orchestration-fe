@@ -826,3 +826,183 @@ export interface CheckinStatsRes {
   peakHour: string | null;
   byTicketType: TicketTypeCheckinRes[];
 }
+
+// ── Bookings & Payments ──
+
+export const BOOKING_STATUSES = ["PENDING_PAYMENT", "CONFIRMED", "EXPIRED", "CANCELLED", "REFUNDED"] as const;
+export type BookingStatusType = (typeof BOOKING_STATUSES)[number];
+
+export const PAYMENT_GATEWAYS = ["ESEWA", "KHALTI"] as const;
+export type PaymentGatewayType = (typeof PAYMENT_GATEWAYS)[number];
+
+export const PAYOUT_METHODS = ["BANK", "ESEWA", "KHALTI"] as const;
+export type PayoutMethodType = (typeof PAYOUT_METHODS)[number];
+
+export interface BookingItemReq {
+  ticketTypeId: number;
+  quantity: number;
+}
+
+export interface CreateBookingReq {
+  eventId: number;
+  items: BookingItemReq[];
+  contactName: string;
+  contactEmail: string;
+  contactPhone?: string;
+}
+
+export interface InitiatePaymentReq {
+  gateway: PaymentGatewayType;
+}
+
+export interface BookingItemRes {
+  id: number;
+  ticketTypeId: number;
+  ticketTypeNameSnapshot: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+}
+
+export interface PaymentRes {
+  id: number;
+  gateway: PaymentGatewayType;
+  status: string;
+  amount: number;
+  gatewayRef: string | null;
+  verifiedAt: string | null;
+  failureReason: string | null;
+}
+
+export interface BookingRes {
+  id: number;
+  bookingNumber: string;
+  eventId: number;
+  eventTitle: string | null;
+  status: BookingStatusType;
+  totalAmount: number;
+  platformFeeAmount: number | null;
+  organizerNetAmount: number | null;
+  currencyCode: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string | null;
+  expiresAt: string | null;
+  createdDate: string;
+  items: BookingItemRes[];
+  latestPayment: PaymentRes | null;
+}
+
+export interface BookingListRes {
+  id: number;
+  bookingNumber: string;
+  eventId: number;
+  eventTitle: string | null;
+  contactName: string;
+  contactEmail: string;
+  totalAmount: number;
+  status: BookingStatusType;
+  createdDate: string;
+}
+
+export interface InitiatePaymentRes {
+  bookingId: number;
+  paymentId: number;
+  gateway: PaymentGatewayType;
+  formUrl: string | null;
+  formFields: Record<string, string> | null;
+  paymentUrl: string | null;
+}
+
+export interface ReceiptRes {
+  bookingNumber: string;
+  eventTitle: string;
+  eventStartDate: string;
+  eventStartTime: string;
+  venueName: string | null;
+  venueCity: string | null;
+  items: BookingItemRes[];
+  totalAmount: number;
+  currencyCode: string | null;
+  paymentGateway: string;
+  paymentRef: string | null;
+  paidAt: string | null;
+  contactName: string;
+  contactEmail: string;
+}
+
+export interface SubmitFeedbackReq {
+  rating: number;
+  comment?: string;
+}
+
+export interface FeedbackRes {
+  id: number;
+  eventId: number;
+  customerName: string;
+  rating: number;
+  comment: string | null;
+  createdDate: string;
+}
+
+export interface FeedbackSummaryRes {
+  averageRating: number;
+  totalCount: number;
+}
+
+export interface OrganizerRevenueSummaryRes {
+  grossRevenue: number;
+  totalPlatformFee: number;
+  netEarnings: number;
+  pendingPayoutAmount: number;
+  paidOutAmount: number;
+  confirmedBookingCount: number;
+}
+
+export interface PayoutAccountReq {
+  payoutMethod: PayoutMethodType;
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  walletId?: string;
+}
+
+export interface PayoutAccountRes {
+  organizerId: number;
+  payoutMethod: PayoutMethodType | null;
+  bankName: string | null;
+  accountHolderName: string | null;
+  accountNumber: string | null;
+  walletId: string | null;
+}
+
+export interface PlatformSettingReq {
+  commissionPercentage: number;
+}
+
+export interface PlatformSettingRes {
+  commissionPercentage: number;
+}
+
+export interface RecordPayoutReq {
+  note?: string;
+}
+
+export interface PayoutRes {
+  id: number;
+  amount: number;
+  bookingCount: number;
+  note: string | null;
+  paidAt: string;
+}
+
+export interface OrganizerEarningsRes {
+  organizerId: number;
+  pendingAmount: number;
+  pendingBookingCount: number;
+  payoutHistory: PayoutRes[];
+}
+
+export interface AdminBookingFilterReq extends SearchFilter {
+  status?: string;
+}

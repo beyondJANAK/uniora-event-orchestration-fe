@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from "react";
-import { authApi, storageApi } from "@/lib/api";
+import { authApi, storageApi, organizerRevenueApi } from "@/lib/api";
+import type { PayoutMethodType } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
@@ -9,6 +10,41 @@ import Modal from "@/components/modal";
 export default function SettingsPage() {
   const { user, refreshProfile } = useAuth();
   const { toast } = useToast();
+
+  const [payoutLoading, setPayoutLoading] = useState(false);
+  const [payoutSaving, setPayoutSaving] = useState(false);
+  const [payoutForm, setPayoutForm] = useState({
+    payoutMethod: "BANK" as PayoutMethodType,
+    bankName: "", accountHolderName: "", accountNumber: "", walletId: "",
+  });
+
+  useEffect(() => {
+    if (user?.userType !== "EVENT_ORGANIZER") return;
+    setPayoutLoading(true);
+    organizerRevenueApi.getPayoutAccount()
+      .then((res) => setPayoutForm({
+        payoutMethod: res.data.payoutMethod || "BANK",
+        bankName: res.data.bankName || "",
+        accountHolderName: res.data.accountHolderName || "",
+        accountNumber: res.data.accountNumber || "",
+        walletId: res.data.walletId || "",
+      }))
+      .catch(() => {})
+      .finally(() => setPayoutLoading(false));
+  }, [user?.userType]);
+
+  async function handlePayoutSubmit(e: FormEvent) {
+    e.preventDefault();
+    setPayoutSaving(true);
+    try {
+      await organizerRevenueApi.savePayoutAccount(payoutForm);
+      toast("Payout account saved", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed", "error");
+    } finally {
+      setPayoutSaving(false);
+    }
+  }
 
   const [pwLoading, setPwLoading] = useState(false);
   const [pwForm, setPwForm] = useState({ password: "", newPassword: "", confirmPassword: "" });
@@ -179,6 +215,58 @@ export default function SettingsPage() {
           </form>
         </div>
       </div>
+      {user?.userType === "EVENT_ORGANIZER" && (
+        <div className="card" style={{ marginTop: 24 }}>
+          <div className="card__header"><h2 className="card__title">Payout Account</h2></div>
+          <div className="card__body">
+            {payoutLoading ? <div className="skeleton" style={{ height: 120 }} /> : (
+              <form onSubmit={handlePayoutSubmit} style={{ maxWidth: 400 }}>
+                <div className="form-group">
+                  <label>Payout Method</label>
+                  <select className="form-select" value={payoutForm.payoutMethod}
+                    onChange={(e) => setPayoutForm({ ...payoutForm, payoutMethod: e.target.value as PayoutMethodType })}>
+                    <option value="BANK">Bank Transfer</option>
+                    <option value="ESEWA">eSewa</option>
+                    <option value="KHALTI">Khalti</option>
+                  </select>
+                </div>
+                {payoutForm.payoutMethod === "BANK" ? (
+                  <>
+                    <div className="form-group">
+                      <label>Bank Name</label>
+                      <input type="text" className="form-input" value={payoutForm.bankName}
+                        onChange={(e) => setPayoutForm({ ...payoutForm, bankName: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label>Account Holder Name</label>
+                      <input type="text" className="form-input" value={payoutForm.accountHolderName}
+                        onChange={(e) => setPayoutForm({ ...payoutForm, accountHolderName: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label>Account Number</label>
+                      <input type="text" className="form-input" value={payoutForm.accountNumber}
+                        onChange={(e) => setPayoutForm({ ...payoutForm, accountNumber: e.target.value })} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="form-group">
+                    <label>{payoutForm.payoutMethod} ID</label>
+                    <input type="text" className="form-input" value={payoutForm.walletId}
+                      onChange={(e) => setPayoutForm({ ...payoutForm, walletId: e.target.value })} />
+                  </div>
+                )}
+                <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 16 }}>
+                  Uniora collects all online payments centrally and pays out your net earnings (after platform commission) to this account periodically.
+                </p>
+                <button type="submit" className={`btn btn--primary ${payoutSaving ? "btn--loading" : ""}`} disabled={payoutSaving}>
+                  <Icon name="wallet" size={16} /> Save Payout Account
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
       <Modal open={imagePreviewOpen} onClose={() => setImagePreviewOpen(false)} title="Profile Picture" width="min(92vw, 420px)">
         {currentImageUrl && (
           <img src={currentImageUrl} alt="Profile" style={{ width: "100%", borderRadius: "var(--radius-sm)", display: "block" }} />

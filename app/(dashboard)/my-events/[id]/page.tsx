@@ -14,8 +14,9 @@ import ScheduleTab from "./schedule-tab";
 import FaqsTab from "./faqs-tab";
 import StaffTab from "./staff-tab";
 import AnalyticsTab from "./analytics-tab";
+import BookingsTab from "./bookings-tab";
 
-const TABS = ["Overview", "Tickets", "Images", "Schedule", "FAQs", "Staff", "Analytics"] as const;
+const TABS = ["Overview", "Tickets", "Bookings", "Images", "Schedule", "FAQs", "Staff", "Analytics"] as const;
 
 function statusBadge(s: string) {
   if (s === "PUBLISHED") return "badge badge--active";
@@ -127,6 +128,7 @@ export default function EventManagementHubPage() {
 
       {tab === "Overview" && <OverviewTab event={event} onUpdated={fetchEvent} />}
       {tab === "Tickets" && <TicketsTab eventId={eventId} isFree={event.free} maxCapacity={event.maxCapacity} />}
+      {tab === "Bookings" && <BookingsTab eventId={eventId} />}
       {tab === "Images" && <ImagesTab eventId={eventId} />}
       {tab === "Schedule" && <ScheduleTab eventId={eventId} />}
       {tab === "FAQs" && <FaqsTab eventId={eventId} />}
