@@ -18,6 +18,9 @@ import type {
   UpdateAssignmentDatesReq, UpdateAssignmentRoleReq,
   StaffAccessInfoRes, EventAnalyticsSummaryRes, CheckinStatsRes,
   StaffSessionRes, StaffAssignmentRes,
+  VolunteerTaskReq, VolunteerTaskRes, UpdateTaskStatusReq,
+  ScanTicketReq, ScanTicketRes,
+  StaffIdentityRes,
   EventSearchReq, PublicEventListRes, PublicEventDetailRes,
   CreateBookingReq, InitiatePaymentReq, InitiatePaymentRes, BookingRes, BookingListRes, ReceiptRes,
   CancelBookingReq, MarkRefundedReq,
@@ -27,9 +30,11 @@ import type {
   AdminBookingFilterReq,
   SalesTrendPointRes,
   PlatformOverviewRes, MonthlyRevenueRes, TopEventRes, CategoryBreakdownRes, BookingStatusBreakdownRes,
+  AdminDashboardRes, OrganizerDashboardRes,
+  ReportFilterReq, EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow,
 } from "./types";
 
-const BASE_URL   = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 const AUTH       = "/auth/api/v1";
 const ADMIN      = "/auth/api/v1/admin";
 const DOCUMENT   = "/document/api/v1/files";
@@ -593,6 +598,8 @@ export const eventStaffApi = {
     api<number>(`${EVENT}/events/${eventId}/staff/${id}/dates`, { method: "PATCH", body: { data } }),
   updateRole: (eventId: number, id: number, data: UpdateAssignmentRoleReq) =>
     api<number>(`${EVENT}/events/${eventId}/staff/${id}/role`, { method: "PATCH", body: { data } }),
+  toggleScanPermission: (eventId: number, id: number) =>
+    api<boolean>(`${EVENT}/events/${eventId}/staff/${id}/scan-permission`, { method: "PATCH" }),
 };
 
 // ════════════════════════════════════════
@@ -621,6 +628,24 @@ export const staffLoginApi = {
     staffApi<StaffAssignmentRes[]>(`${EVENT}/staff/me/events`),
 };
 
+export const ticketScanApi = {
+  scan: (eventId: number, data: ScanTicketReq) =>
+    staffApi<ScanTicketRes>(`${EVENT}/events/${eventId}/scan`, { method: "POST", body: { data } }),
+};
+
+export const volunteerTaskApi = {
+  list: (eventId: number) => api<VolunteerTaskRes[]>(`${EVENT}/events/${eventId}/tasks`),
+  create: (eventId: number, data: VolunteerTaskReq) =>
+    api<VolunteerTaskRes>(`${EVENT}/events/${eventId}/tasks`, { method: "POST", body: { data } }),
+  update: (eventId: number, taskId: number, data: VolunteerTaskReq) =>
+    api<VolunteerTaskRes>(`${EVENT}/events/${eventId}/tasks/${taskId}`, { method: "PUT", body: { data } }),
+  remove: (eventId: number, taskId: number) =>
+    api<null>(`${EVENT}/events/${eventId}/tasks/${taskId}`, { method: "DELETE" }),
+  getMyTasks: () => staffApi<VolunteerTaskRes[]>(`${EVENT}/staff/me/tasks`),
+  updateMyStatus: (taskId: number, data: UpdateTaskStatusReq) =>
+    staffApi<VolunteerTaskRes>(`${EVENT}/staff/tasks/${taskId}/status`, { method: "PUT", body: { data } }),
+};
+
 // ════════════════════════════════════════
 //  Event Analytics (organizer + event manager)
 // ════════════════════════════════════════
@@ -645,6 +670,9 @@ export const adminEventApi = {
   toggleFeatured: (id: number) => api<number>(`${EVENT_ADMIN_EVENTS}/${id}/feature`, { method: "PATCH" }),
   forceStatus: (id: number, data: ForceStatusChangeReq) =>
     api<number>(`${EVENT_ADMIN_EVENTS}/${id}/status`, { method: "PATCH", body: { data } }),
+  approveEvent: (id: number) => api<number>(`${EVENT_ADMIN_EVENTS}/${id}/approve`, { method: "POST" }),
+  rejectEvent: (id: number, reason: string) =>
+    api<number>(`${EVENT_ADMIN_EVENTS}/${id}/reject`, { method: "POST", body: { data: { reason } } }),
 };
 
 // ════════════════════════════════════════
@@ -680,10 +708,16 @@ export const feedbackApi = {
 
 export const organizerRevenueApi = {
   getSummary: () => api<OrganizerRevenueSummaryRes>(`${EVENT}/organizer/revenue/summary`),
+  listBookings: (filter: { searchValue?: string; status?: string; page?: number; size?: number } = {}) =>
+    api<PaginatedRes<BookingListRes>>(`${EVENT}/organizer/revenue/bookings`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
   getEventBookings: (eventId: number) => api<BookingListRes[]>(`${EVENT}/organizer/revenue/events/${eventId}/bookings`),
   getPayoutAccount: () => api<PayoutAccountRes>(`${EVENT}/organizer/payout-account`),
   savePayoutAccount: (data: PayoutAccountReq) =>
     api<PayoutAccountRes>(`${EVENT}/organizer/payout-account`, { method: "PUT", body: { data } }),
+  getPayoutHistory: () => api<PayoutRes[]>(`${EVENT}/organizer/revenue/payouts`),
 };
 
 // ════════════════════════════════════════
@@ -717,4 +751,34 @@ export const reportApi = {
   getTopEvents: () => api<TopEventRes[]>(`${REPORT}/reports/top-events`),
   getCategoryBreakdown: () => api<CategoryBreakdownRes[]>(`${REPORT}/reports/category-breakdown`),
   getBookingStatusBreakdown: () => api<BookingStatusBreakdownRes[]>(`${REPORT}/reports/booking-status-breakdown`),
+  getEventsReport: (filter: ReportFilterReq = {}) =>
+    api<EventReportRow[]>(`${REPORT}/reports/events`, { method: "POST", body: filter }),
+  getBookingsReport: (filter: ReportFilterReq = {}) =>
+    api<BookingReportRow[]>(`${REPORT}/reports/bookings`, { method: "POST", body: filter }),
+  getRevenueReport: () => api<RevenueReportRow[]>(`${REPORT}/reports/revenue`),
+  getPayoutsReport: () => api<PayoutReportRow[]>(`${REPORT}/reports/payouts`),
+  exportEventsUrl: () => `${BASE_URL}${REPORT}/reports/events/export`,
+  exportBookingsUrl: () => `${BASE_URL}${REPORT}/reports/bookings/export`,
+  exportRevenueUrl: () => `${BASE_URL}${REPORT}/reports/revenue/export`,
+};
+
+// ════════════════════════════════════════
+//  Admin — Staff Management
+// ════════════════════════════════════════
+
+export const adminStaffApi = {
+  list: (filter: SearchFilter) => api<PaginatedRes<StaffIdentityRes>>(`${EVENT}/admin/staff`, {
+    method: "POST",
+    body: { data: filter },
+  }),
+  getById: (id: number) => api<StaffIdentityRes>(`${EVENT}/admin/staff/${id}`),
+};
+
+// ════════════════════════════════════════
+//  Dashboard
+// ════════════════════════════════════════
+
+export const dashboardApi = {
+  getAdminDashboard: () => api<AdminDashboardRes>(`${EVENT}/admin/dashboard`),
+  getOrganizerDashboard: () => api<OrganizerDashboardRes>(`${EVENT}/organizer/dashboard`),
 };

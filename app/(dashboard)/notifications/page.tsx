@@ -512,6 +512,10 @@ function SendTab() {
   const [selectedUserId, setSelectedUserId] = useState<number | "">("");
   const [selectedUserLabel, setSelectedUserLabel] = useState("");
 
+  const [emailPreviewHtml, setEmailPreviewHtml] = useState<string | null>(null);
+  const [emailPreviewLoading, setEmailPreviewLoading] = useState(false);
+  const previewDebounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   useEffect(() => {
     notificationTemplateApi.getDropdown().then((res) => setTemplates(res.data || [])).catch(() => {});
   }, []);
@@ -571,7 +575,7 @@ function SendTab() {
     setSelectedUserId(""); setSelectedUserLabel("");
     setSelectedId(""); setSelectedTemplate(null); setVarValues({});
     setCustomSubject(""); setCustomEmailBody(""); setCustomInAppBody("");
-    setChannels([]);
+    setChannels([]); setEmailPreviewHtml(null);
   }
 
   async function handleSend() {
@@ -619,6 +623,22 @@ function SendTab() {
   const previewEmailBody = mode === "template" ? selectedTemplate?.emailBody : customEmailBody;
   const previewInAppBody = mode === "template" ? selectedTemplate?.inAppBody : customInAppBody;
   const hasContentToPreview = mode === "template" ? !!selectedTemplate : !!(customEmailBody.trim() || customInAppBody.trim());
+
+  // Refresh styled email preview whenever the email body or variable values change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const rendered = previewEmailBody ? renderPreview(previewEmailBody, previewValues) : "";
+    if (!rendered.trim()) { setEmailPreviewHtml(null); return; }
+    if (previewDebounce.current) clearTimeout(previewDebounce.current);
+    previewDebounce.current = setTimeout(() => {
+      setEmailPreviewLoading(true);
+      notificationTemplateApi.previewEmail(rendered)
+        .then((res) => setEmailPreviewHtml(res.data))
+        .catch(() => setEmailPreviewHtml(null))
+        .finally(() => setEmailPreviewLoading(false));
+    }, 500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewEmailBody, JSON.stringify(previewValues)]);
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, alignItems: "start" }}>
@@ -739,27 +759,39 @@ function SendTab() {
             </p>
           ) : (
             <div style={{ display: "grid", gap: 20 }}>
-              {channels.includes("EMAIL") && previewEmailBody && (
+              {previewEmailBody && (
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-tertiary)", marginBottom: 6, textTransform: "uppercase" }}>Email Preview</div>
-                  <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
-                    <div style={{ padding: "8px 12px", background: "var(--bg-subtle)", fontSize: 13, fontWeight: 600 }}>
-                      {renderPreview(previewEmailSubject || "(no subject)", previewValues)}
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-tertiary)", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.05em" }}>Email Preview</div>
+                  {previewEmailSubject && (
+                    <div style={{ padding: "8px 12px", background: "var(--bg-subtle)", borderRadius: "6px 6px 0 0", border: "1px solid var(--border)", borderBottom: "none", fontSize: 13, fontWeight: 600 }}>
+                      {renderPreview(previewEmailSubject, previewValues)}
                     </div>
-                    <div style={{ padding: 12, fontSize: 13 }}
-                      dangerouslySetInnerHTML={{ __html: renderPreview(previewEmailBody, previewValues) }} />
-                  </div>
+                  )}
+                  {emailPreviewLoading ? (
+                    <div className="skeleton" style={{ height: 320, borderRadius: previewEmailSubject ? "0 0 6px 6px" : 6 }} />
+                  ) : emailPreviewHtml ? (
+                    <iframe
+                      srcDoc={emailPreviewHtml}
+                      title="Email preview"
+                      style={{
+                        width: "100%", height: 380, border: "1px solid var(--border)", background: "#fff",
+                        borderRadius: previewEmailSubject ? "0 0 6px 6px" : 6,
+                      }}
+                    />
+                  ) : (
+                    <div style={{ padding: 16, textAlign: "center", color: "var(--text-tertiary)", fontSize: 13, border: "1px solid var(--border)", borderRadius: 6 }}>
+                      Generating preview…
+                    </div>
+                  )}
                 </div>
               )}
-              {channels.includes("IN_APP") && previewInAppBody && (
+              {previewInAppBody && (
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-tertiary)", marginBottom: 6, textTransform: "uppercase" }}>In-App Preview</div>
-                  <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 12, fontSize: 13, background: "var(--bg-subtle)" }}>
-                    {renderPreview(previewInAppBody, previewValues)}
-                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-tertiary)", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.05em" }}>In-App Preview</div>
+                  <div style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12, fontSize: 13, background: "var(--bg-subtle)" }}
+                    dangerouslySetInnerHTML={{ __html: renderPreview(previewInAppBody, previewValues) }} />
                 </div>
               )}
-              {channels.length === 0 && <p style={{ fontSize: 13, color: "var(--text-tertiary)" }}>Select at least one channel to preview it.</p>}
             </div>
           )}
         </div>

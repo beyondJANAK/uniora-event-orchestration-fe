@@ -7,6 +7,7 @@ import { navigation } from "@/lib/navigation";
 import Sidebar from "@/components/sidebar";
 import Header from "@/components/header";
 import MasterDataSidebar from "@/components/master-data-sidebar";
+import ReportSidebar from "@/components/report-sidebar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -15,7 +16,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const showSubSidebar = pathname.startsWith("/master-data");
+  const showMasterDataSidebar = pathname.startsWith("/master-data");
+  const showReportSidebar = pathname.startsWith("/reports");
+  const showSubSidebar = showMasterDataSidebar || showReportSidebar;
 
   useEffect(() => {
     if (loading) return;
@@ -47,9 +50,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className={layoutClass}>
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen}
         onToggle={() => { setCollapsed(!collapsed); setMobileOpen(false); }} />
-      {showSubSidebar && (
+      {showMasterDataSidebar && (
         <Suspense>
           <MasterDataSidebar />
+        </Suspense>
+      )}
+      {showReportSidebar && (
+        <Suspense>
+          <ReportSidebar />
         </Suspense>
       )}
       {mobileOpen && (

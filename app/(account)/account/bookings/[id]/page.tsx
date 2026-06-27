@@ -27,6 +27,12 @@ export default function BookingDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelForm, setShowCancelForm] = useState(false);
+  const [eventStartDate, setEventStartDate] = useState<string | null>(null);
+  const [refundAccountType, setRefundAccountType] = useState("BANK");
+  const [refundBankName, setRefundBankName] = useState("");
+  const [refundAccountHolderName, setRefundAccountHolderName] = useState("");
+  const [refundAccountNumber, setRefundAccountNumber] = useState("");
+  const [refundWalletId, setRefundWalletId] = useState("");
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -35,6 +41,7 @@ export default function BookingDetailPage() {
       setBooking(res.data);
       return publicEventApi.getDetail(res.data.eventId).then((eventRes) => {
         setEventCompleted(eventRes.data.status === "COMPLETED");
+        setEventStartDate(`${eventRes.data.startDate}T${eventRes.data.startTime}`);
       }).catch(() => {});
     }).finally(() => setLoading(false));
   }, [bookingId]);
@@ -57,12 +64,34 @@ export default function BookingDetailPage() {
     }
   }
 
+  const withinOneDay = eventStartDate ? Date.now() + 24 * 60 * 60 * 1000 > new Date(eventStartDate).getTime() : false;
+
   async function handleCancel() {
+    if (!booking) return;
+    const isPaid = booking.status === "CONFIRMED";
+    if (isPaid && refundAccountType === "BANK" && (!refundBankName.trim() || !refundAccountHolderName.trim() || !refundAccountNumber.trim())) {
+      toast("Please fill in all bank account details for the refund", "error");
+      return;
+    }
+    if (isPaid && (refundAccountType === "ESEWA" || refundAccountType === "KHALTI") && !refundWalletId.trim()) {
+      toast("Please enter your wallet ID for the refund", "error");
+      return;
+    }
     if (!window.confirm("Are you sure you want to cancel this booking?")) return;
     setCancelling(true);
     try {
-      await bookingApi.cancel(bookingId, cancelReason ? { reason: cancelReason } : undefined);
-      toast("Booking cancelled", "success");
+      const req = {
+        reason: cancelReason || undefined,
+        ...(isPaid && {
+          refundAccountType,
+          refundBankName: refundAccountType === "BANK" ? refundBankName : undefined,
+          refundAccountHolderName: refundAccountType === "BANK" ? refundAccountHolderName : undefined,
+          refundAccountNumber: refundAccountType === "BANK" ? refundAccountNumber : undefined,
+          refundWalletId: refundAccountType !== "BANK" ? refundWalletId : undefined,
+        }),
+      };
+      await bookingApi.cancel(bookingId, req);
+      toast("Booking cancelled. Refund will be processed by the admin.", "success");
       const res = await bookingApi.getById(bookingId);
       setBooking(res.data);
       setShowCancelForm(false);
@@ -135,18 +164,61 @@ export default function BookingDetailPage() {
 
           {(booking.status === "PENDING_PAYMENT" || booking.status === "CONFIRMED") && (
             <div style={{ marginTop: 16 }}>
-              {!showCancelForm ? (
+              {withinOneDay ? (
+                <p style={{ fontSize: 13, color: "var(--error)" }}>
+                  Cancellation is not available within 24 hours of the event start time.
+                </p>
+              ) : !showCancelForm ? (
                 <button className="btn btn--outline btn--sm" onClick={() => setShowCancelForm(true)} style={{ color: "var(--error)" }}>
                   Cancel Booking
                 </button>
               ) : (
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-                  <div className="form-group" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
-                    <label style={{ fontSize: 13 }}>Reason (optional)</label>
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
+                  <div className="form-group">
+                    <label style={{ fontSize: 13 }}>Reason for cancellation (optional)</label>
                     <input type="text" className="form-input" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Why are you cancelling?" />
                   </div>
-                  <button className={`btn btn--danger btn--sm ${cancelling ? "btn--loading" : ""}`} disabled={cancelling} onClick={handleCancel}>Confirm Cancel</button>
-                  <button className="btn btn--outline btn--sm" onClick={() => setShowCancelForm(false)}>Keep Booking</button>
+                  {booking.status === "CONFIRMED" && (
+                    <div style={{ padding: "12px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)", borderLeft: "3px solid var(--accent)" }}>
+                      <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Refund Account Details</p>
+                      <p style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 12 }}>
+                        Provide your account details so the admin can process your refund. Refunds are handled manually by our team.
+                      </p>
+                      <div className="form-group">
+                        <label style={{ fontSize: 13 }}>Refund Method</label>
+                        <select className="form-select" value={refundAccountType} onChange={(e) => setRefundAccountType(e.target.value)}>
+                          <option value="BANK">Bank Transfer</option>
+                          <option value="ESEWA">eSewa</option>
+                          <option value="KHALTI">Khalti</option>
+                        </select>
+                      </div>
+                      {refundAccountType === "BANK" ? (
+                        <>
+                          <div className="form-group">
+                            <label style={{ fontSize: 13 }}>Bank Name</label>
+                            <input className="form-input" value={refundBankName} onChange={(e) => setRefundBankName(e.target.value)} placeholder="e.g. NMB Bank" />
+                          </div>
+                          <div className="form-group">
+                            <label style={{ fontSize: 13 }}>Account Holder Name</label>
+                            <input className="form-input" value={refundAccountHolderName} onChange={(e) => setRefundAccountHolderName(e.target.value)} />
+                          </div>
+                          <div className="form-group">
+                            <label style={{ fontSize: 13 }}>Account Number</label>
+                            <input className="form-input" value={refundAccountNumber} onChange={(e) => setRefundAccountNumber(e.target.value)} />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="form-group">
+                          <label style={{ fontSize: 13 }}>{refundAccountType} Wallet ID / Phone</label>
+                          <input className="form-input" value={refundWalletId} onChange={(e) => setRefundWalletId(e.target.value)} placeholder="Registered phone number or ID" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button className={`btn btn--danger btn--sm ${cancelling ? "btn--loading" : ""}`} disabled={cancelling} onClick={handleCancel}>Confirm Cancel</button>
+                    <button className="btn btn--outline btn--sm" onClick={() => setShowCancelForm(false)}>Keep Booking</button>
+                  </div>
                 </div>
               )}
             </div>

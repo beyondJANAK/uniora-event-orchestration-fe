@@ -15,6 +15,7 @@ const STATUS_TABS: Array<{ label: string; value: string | null }> = [
 
 function statusBadge(s: string) {
   if (s === "PUBLISHED") return "badge badge--active";
+  if (s === "PENDING_APPROVAL") return "badge badge--pending";
   if (s === "SOLD_OUT") return "badge badge--pending";
   if (s === "ONGOING") return "badge badge--customer";
   if (s === "COMPLETED") return "badge badge--admin";
@@ -41,6 +42,9 @@ export default function AdminEventsPage() {
   const [detailModal, setDetailModal] = useState<EventRes | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [statusModal, setStatusModal] = useState<EventListRes | null>(null);
+  const [rejectModal, setRejectModal] = useState<EventListRes | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [approving, setApproving] = useState(false);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
@@ -73,6 +77,29 @@ export default function AdminEventsPage() {
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to load event", "error");
     } finally { setDetailLoading(false); }
+  }
+
+  async function handleApprove(e: EventListRes) {
+    setApproving(true);
+    try {
+      await adminEventApi.approveEvent(e.id);
+      toast(`${e.title} approved and published`, "success");
+      fetchEvents();
+    } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
+    finally { setApproving(false); }
+  }
+
+  async function handleReject() {
+    if (!rejectModal || !rejectReason.trim()) { toast("Rejection reason is required", "error"); return; }
+    setApproving(true);
+    try {
+      await adminEventApi.rejectEvent(rejectModal.id, rejectReason);
+      toast(`${rejectModal.title} rejected`, "success");
+      setRejectModal(null);
+      setRejectReason("");
+      fetchEvents();
+    } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
+    finally { setApproving(false); }
   }
 
   async function handleToggleFeatured(e: EventListRes) {
@@ -140,8 +167,17 @@ export default function AdminEventsPage() {
                   <td>
                     <div className="td--actions">
                       <button className="btn btn--outline btn--sm" onClick={() => openDetail(e.id)} title="View details"><Icon name="eye" size={14} /></button>
-                      <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Unfeature" : "Feature"}><Icon name="star" size={14} /></button>
-                      <button className="btn btn--outline btn--sm" onClick={() => setStatusModal(e)} title="Force status change"><Icon name="edit" size={14} /></button>
+                      {e.status === "PENDING_APPROVAL" ? (
+                        <>
+                          <button className="btn btn--success btn--sm" disabled={approving} onClick={() => handleApprove(e)} title="Approve"><Icon name="check" size={14} /></button>
+                          <button className="btn btn--outline btn--sm" style={{ color: "var(--error)" }} onClick={() => { setRejectModal(e); setRejectReason(""); }} title="Reject"><Icon name="x" size={14} /></button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Unfeature" : "Feature"}><Icon name="star" size={14} /></button>
+                          <button className="btn btn--outline btn--sm" onClick={() => setStatusModal(e)} title="Force status change"><Icon name="edit" size={14} /></button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -205,6 +241,20 @@ export default function AdminEventsPage() {
       </Modal>
 
       <ForceStatusModal event={statusModal} onClose={() => setStatusModal(null)} onSuccess={() => { setStatusModal(null); fetchEvents(); }} />
+
+      <Modal open={!!rejectModal} onClose={() => setRejectModal(null)} title="Reject Event">
+        <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
+          Reject <strong>{rejectModal?.title}</strong> and return it to DRAFT with a reason. The organizer will see your reason and can fix issues before re-submitting.
+        </p>
+        <div className="form-group">
+          <label>Rejection Reason</label>
+          <textarea className="form-input" rows={3} placeholder="Explain what needs to be fixed…" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} style={{ resize: "vertical" }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button className="btn btn--outline" onClick={() => setRejectModal(null)}>Cancel</button>
+          <button className={`btn btn--danger ${approving ? "btn--loading" : ""}`} disabled={approving || !rejectReason.trim()} onClick={handleReject}>Reject Event</button>
+        </div>
+      </Modal>
     </div>
   );
 }

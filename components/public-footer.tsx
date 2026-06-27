@@ -43,6 +43,7 @@ export default function PublicFooter() {
           <div className="public-footer__links">
             <Link href="/events">Browse Events</Link>
             <Link href="/organizer/register">Become an Organizer</Link>
+            <Link href="/staff/login">Login as Staff</Link>
           </div>
         </div>
       </div>

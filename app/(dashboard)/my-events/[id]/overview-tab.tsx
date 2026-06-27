@@ -15,6 +15,11 @@ function fmtDateTime(d: string | null) {
 
 export default function OverviewTab({ event, onUpdated }: { event: EventRes; onUpdated: () => void }) {
   const [editOpen, setEditOpen] = useState(false);
+  const isDraft = event.status === "DRAFT";
+  const withinOneDay = (() => {
+    const start = new Date(`${event.startDate}T${event.startTime}`);
+    return !isDraft && Date.now() + 24 * 60 * 60 * 1000 > start.getTime();
+  })();
 
   const rows: [string, string][] = [
     ["Type", event.eventTypeName || "—"],
@@ -39,8 +44,15 @@ export default function OverviewTab({ event, onUpdated }: { event: EventRes; onU
   return (
     <div className="card">
       <div className="card__body">
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
-          <button className="btn btn--outline btn--sm" onClick={() => setEditOpen(true)}><Icon name="edit" size={14} /> Edit Details</button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          {withinOneDay ? (
+            <span style={{ fontSize: 12, color: "var(--text-tertiary)", padding: "5px 10px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+              Editing locked — event starts within 24 hours
+            </span>
+          ) : <span />}
+          <button className="btn btn--outline btn--sm" onClick={() => setEditOpen(true)} disabled={withinOneDay}>
+            <Icon name="edit" size={14} /> Edit Details
+          </button>
         </div>
 
         {event.shortDescription && <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>{event.shortDescription}</p>}

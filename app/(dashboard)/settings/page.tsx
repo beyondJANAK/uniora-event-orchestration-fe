@@ -1,56 +1,18 @@
 "use client";
 import { useState, useRef, useEffect, type ChangeEvent, type FormEvent } from "react";
-import { authApi, storageApi, organizerRevenueApi } from "@/lib/api";
-import type { PayoutMethodType } from "@/lib/types";
+import { authApi, storageApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
 
-type Tab = "profile" | "security" | "payout";
+type Tab = "profile" | "security";
 
 export default function SettingsPage() {
   const { user, refreshProfile } = useAuth();
   const { toast } = useToast();
 
-  const isOrganizer = user?.userType === "EVENT_ORGANIZER";
   const [activeTab, setActiveTab] = useState<Tab>("profile");
-
-  // ── Payout ────────────────────────────────────────────────────────────────
-  const [payoutLoading, setPayoutLoading] = useState(false);
-  const [payoutSaving, setPayoutSaving] = useState(false);
-  const [payoutForm, setPayoutForm] = useState({
-    payoutMethod: "BANK" as PayoutMethodType,
-    bankName: "", accountHolderName: "", accountNumber: "", walletId: "",
-  });
-
-  useEffect(() => {
-    if (!isOrganizer) return;
-    setPayoutLoading(true);
-    organizerRevenueApi.getPayoutAccount()
-      .then((res) => setPayoutForm({
-        payoutMethod: res.data.payoutMethod || "BANK",
-        bankName: res.data.bankName || "",
-        accountHolderName: res.data.accountHolderName || "",
-        accountNumber: res.data.accountNumber || "",
-        walletId: res.data.walletId || "",
-      }))
-      .catch(() => {})
-      .finally(() => setPayoutLoading(false));
-  }, [isOrganizer]);
-
-  async function handlePayoutSubmit(e: FormEvent) {
-    e.preventDefault();
-    setPayoutSaving(true);
-    try {
-      await organizerRevenueApi.savePayoutAccount(payoutForm);
-      toast("Payout account saved", "success");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed", "error");
-    } finally {
-      setPayoutSaving(false);
-    }
-  }
 
   // ── Security ───────────────────────────────────────────────────────────────
   const [pwLoading, setPwLoading] = useState(false);
@@ -132,7 +94,6 @@ export default function SettingsPage() {
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: "profile", label: "Profile", icon: "user" },
     { id: "security", label: "Security", icon: "lock" },
-    ...(isOrganizer ? [{ id: "payout" as Tab, label: "Payout", icon: "wallet" }] : []),
   ];
 
   return (
@@ -238,67 +199,6 @@ export default function SettingsPage() {
                 <Icon name="lock" size={16} /> Update Password
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "payout" && isOrganizer && (
-        <div className="card">
-          <div className="card__header">
-            <h2 className="card__title">Payout Account</h2>
-            <p className="card__subtitle" style={{ fontSize: 13, color: "var(--text-tertiary)", marginTop: 4 }}>
-              Where Uniora sends your net earnings after platform commission
-            </p>
-          </div>
-          <div className="card__body">
-            {payoutLoading ? <div className="skeleton" style={{ height: 160 }} /> : (
-              <form onSubmit={handlePayoutSubmit} style={{ maxWidth: 400 }}>
-                <div className="form-group">
-                  <label>Payout Method</label>
-                  <select className="form-select" value={payoutForm.payoutMethod}
-                    onChange={(e) => setPayoutForm({ ...payoutForm, payoutMethod: e.target.value as PayoutMethodType })}>
-                    <option value="BANK">Bank Transfer</option>
-                    <option value="ESEWA">eSewa</option>
-                    <option value="KHALTI">Khalti</option>
-                  </select>
-                </div>
-                {payoutForm.payoutMethod === "BANK" ? (
-                  <>
-                    <div className="form-group">
-                      <label>Bank Name</label>
-                      <input type="text" className="form-input" value={payoutForm.bankName}
-                        onChange={(e) => setPayoutForm({ ...payoutForm, bankName: e.target.value })}
-                        placeholder="e.g. Nepal Investment Bank" />
-                    </div>
-                    <div className="form-group">
-                      <label>Account Holder Name</label>
-                      <input type="text" className="form-input" value={payoutForm.accountHolderName}
-                        onChange={(e) => setPayoutForm({ ...payoutForm, accountHolderName: e.target.value })}
-                        placeholder="Full name on the account" />
-                    </div>
-                    <div className="form-group">
-                      <label>Account Number</label>
-                      <input type="text" className="form-input" value={payoutForm.accountNumber}
-                        onChange={(e) => setPayoutForm({ ...payoutForm, accountNumber: e.target.value })}
-                        placeholder="Bank account number" />
-                    </div>
-                  </>
-                ) : (
-                  <div className="form-group">
-                    <label>{payoutForm.payoutMethod === "ESEWA" ? "eSewa" : "Khalti"} ID / Phone</label>
-                    <input type="text" className="form-input" value={payoutForm.walletId}
-                      onChange={(e) => setPayoutForm({ ...payoutForm, walletId: e.target.value })}
-                      placeholder="Registered phone number" />
-                  </div>
-                )}
-                <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginBottom: 16, lineHeight: 1.6 }}>
-                  Uniora collects all online payments centrally and pays out your net earnings (after platform commission) to this account periodically.
-                </p>
-                <button type="submit" className={`btn btn--primary ${payoutSaving ? "btn--loading" : ""}`} disabled={payoutSaving}>
-                  <Icon name="wallet" size={16} /> Save Payout Account
-                </button>
-              </form>
-            )}
           </div>
         </div>
       )}

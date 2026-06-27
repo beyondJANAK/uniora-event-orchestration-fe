@@ -11,7 +11,10 @@ function emptyForm(): TicketTypeReq {
   return { name: "", description: "", ticketCategoryId: 0, price: 0, totalQuantity: 1, minPerOrder: 1, maxPerOrder: 10, displayOrder: 0 };
 }
 
-export default function TicketsTab({ eventId, isFree, maxCapacity }: { eventId: number; isFree: boolean; maxCapacity: number | null }) {
+export default function TicketsTab({ eventId, isFree, maxCapacity, eventCurrencyId, eventStartDate, eventStartTime, eventEndDate, eventEndTime }: {
+  eventId: number; isFree: boolean; maxCapacity: number | null; eventCurrencyId: number | null;
+  eventStartDate?: string; eventStartTime?: string; eventEndDate?: string; eventEndTime?: string;
+}) {
   const { toast } = useToast();
   const [tickets, setTickets] = useState<TicketTypeRes[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +99,9 @@ export default function TicketsTab({ eventId, isFree, maxCapacity }: { eventId: 
         seatTypes={seatTypes}
         currencies={currencies}
         isFree={isFree}
+        eventCurrencyId={eventCurrencyId}
+        defaultSaleStart={eventStartDate && eventStartTime ? `${eventStartDate}T${eventStartTime.slice(0, 5)}` : undefined}
+        defaultSaleEnd={eventEndDate && eventEndTime ? `${eventEndDate}T${eventEndTime.slice(0, 5)}` : undefined}
         onClose={() => setFormModal(null)}
         onSubmit={(data) => ticketTypeApi.save(eventId, data)}
         onSuccess={() => { setFormModal(null); fetchTickets(); }}
@@ -104,8 +110,9 @@ export default function TicketsTab({ eventId, isFree, maxCapacity }: { eventId: 
   );
 }
 
-function TicketFormModal({ open, ticket, categories, seatTypes, currencies, isFree, onClose, onSubmit, onSuccess }: {
-  open: boolean; ticket: TicketTypeRes | null; categories: MasterDataRes[]; seatTypes: MasterDataRes[]; currencies: CurrencyRes[]; isFree: boolean;
+function TicketFormModal({ open, ticket, categories, seatTypes, currencies, isFree, eventCurrencyId, defaultSaleStart, defaultSaleEnd, onClose, onSubmit, onSuccess }: {
+  open: boolean; ticket: TicketTypeRes | null; categories: MasterDataRes[]; seatTypes: MasterDataRes[]; currencies: CurrencyRes[]; isFree: boolean; eventCurrencyId: number | null;
+  defaultSaleStart?: string; defaultSaleEnd?: string;
   onClose: () => void; onSubmit: (data: TicketTypeReq) => Promise<unknown>; onSuccess: () => void;
 }) {
   const { toast } = useToast();
@@ -116,15 +123,15 @@ function TicketFormModal({ open, ticket, categories, seatTypes, currencies, isFr
     if (ticket) {
       setForm({
         id: ticket.id, name: ticket.name, description: ticket.description || "", ticketCategoryId: ticket.ticketCategoryId,
-        price: ticket.price, currencyId: ticket.currencyId || undefined, totalQuantity: ticket.totalQuantity,
+        price: ticket.price, currencyId: ticket.currencyId || eventCurrencyId || undefined, totalQuantity: ticket.totalQuantity,
         seatTypeId: ticket.seatTypeId || undefined, sectionName: ticket.sectionName || "",
         saleStartDate: ticket.saleStartDate || "", saleEndDate: ticket.saleEndDate || "",
         minPerOrder: ticket.minPerOrder, maxPerOrder: ticket.maxPerOrder, displayOrder: ticket.displayOrder,
       });
     } else {
-      setForm({ ...emptyForm(), price: isFree ? 0 : 0 });
+      setForm({ ...emptyForm(), currencyId: eventCurrencyId || undefined, saleStartDate: defaultSaleStart || "", saleEndDate: defaultSaleEnd || "" });
     }
-  }, [ticket, open, isFree]);
+  }, [ticket, open, isFree, defaultSaleStart, defaultSaleEnd]);
 
   async function submit() {
     if (!form.name.trim() || !form.ticketCategoryId || form.totalQuantity < 1) {
@@ -170,11 +177,8 @@ function TicketFormModal({ open, ticket, categories, seatTypes, currencies, isFr
         <div className="form-group"><label>Price {isFree && <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(must be 0 — free event)</span>}</label>
           <input type="number" min={0} step="0.01" className="form-input" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} disabled={isFree} />
         </div>
-        <div className="form-group"><label>Currency <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
-          <select className="form-select" value={form.currencyId || 0} onChange={(e) => setForm({ ...form, currencyId: Number(e.target.value) || undefined })}>
-            <option value={0}>None</option>
-            {currencies.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
-          </select>
+        <div className="form-group"><label>Currency</label>
+          <input className="form-input" value={currencies.find((c) => c.id === form.currencyId)?.code || "—"} readOnly style={{ background: "var(--bg-subtle)", color: "var(--text-secondary)", cursor: "default" }} />
         </div>
       </div>
       <div className="form-row">
@@ -188,10 +192,12 @@ function TicketFormModal({ open, ticket, categories, seatTypes, currencies, isFr
         <div className="form-group"><label>Max Per Order</label><input type="number" min={1} className="form-input" value={form.maxPerOrder} onChange={(e) => setForm({ ...form, maxPerOrder: Number(e.target.value) })} /></div>
       </div>
       <div className="form-row">
-        <div className="form-group"><label>Sale Start <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
+        <div className="form-group">
+          <label>Sale Start <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(defaults to event start)</span></label>
           <input type="datetime-local" className="form-input" value={form.saleStartDate} onChange={(e) => setForm({ ...form, saleStartDate: e.target.value })} />
         </div>
-        <div className="form-group"><label>Sale End <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
+        <div className="form-group">
+          <label>Sale End <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(defaults to event end)</span></label>
           <input type="datetime-local" className="form-input" value={form.saleEndDate} onChange={(e) => setForm({ ...form, saleEndDate: e.target.value })} />
         </div>
       </div>

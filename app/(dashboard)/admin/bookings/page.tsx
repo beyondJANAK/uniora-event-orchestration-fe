@@ -119,7 +119,7 @@ export default function AdminBookingsPage() {
                   <td>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                       <span className={statusBadge(b.status)}>{b.status.replace(/_/g, " ")}</span>
-                      {b.status === "CANCELLED" && (
+                      {b.status === "CANCELLED" && b.paymentConfirmed && (
                         <button className="btn btn--outline btn--sm" style={{ fontSize: 11 }} onClick={() => { setRefundModal(b); setRefundNote(""); }}>
                           Mark Refunded
                         </button>
@@ -146,6 +146,14 @@ export default function AdminBookingsPage() {
       </div>
 
       <Modal open={!!refundModal} onClose={() => setRefundModal(null)} title="Mark as Refunded">
+        {refundModal?.payoutId && (
+          <div style={{ background: "var(--warning-bg, #fffbeb)", border: "1px solid var(--warning, #d97706)", borderRadius: 8, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <span style={{ color: "var(--warning, #d97706)", flexShrink: 0, marginTop: 1 }}><Icon name="alert-circle" size={18} /></span>
+            <p style={{ fontSize: 13, color: "var(--warning-text, #92400e)", margin: 0 }}>
+              The organizer has already been paid out for this booking. Coordinate with the organizer to arrange the customer refund — they are responsible for returning the funds.
+            </p>
+          </div>
+        )}
         <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
           Confirm that <strong>{refundModal?.bookingNumber}</strong> has been refunded to the customer.
           Do this only after the actual money transfer is complete.

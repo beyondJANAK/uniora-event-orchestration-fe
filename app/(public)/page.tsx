@@ -1,212 +1,286 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { publicEventApi, masterDataApi, publicFileUrl } from "@/lib/api";
-import type { PublicEventListRes, MasterDataRes, EventSearchReq } from "@/lib/types";
-import EventPost from "@/components/event-post";
+import { useRouter } from "next/navigation";
+import { publicEventApi, publicFileUrl } from "@/lib/api";
+import type { PublicEventListRes } from "@/lib/types";
 import Icon from "@/components/icon";
 
-const PAGE_SIZE = 8;
+/* ─── Animated counter ─── */
+function useCountUp(target: number, duration = 2000) {
+  const [count, setCount] = useState(0);
+  const startedRef = useRef(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !startedRef.current) {
+        startedRef.current = true;
+        const t0 = performance.now();
+        const tick = (now: number) => {
+          const p = Math.min((now - t0) / duration, 1);
+          setCount(Math.floor((1 - Math.pow(1 - p, 4)) * target));
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+    }, { threshold: 0.4 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [target, duration]);
+  return { count, ref };
+}
 
-export default function HomePage() {
+function StatCard({ icon, value, suffix, label }: { icon: string; value: number; suffix: string; label: string }) {
+  const { count, ref } = useCountUp(value);
   return (
-    <Suspense fallback={null}>
-      <HomeInner />
-    </Suspense>
+    <div className="home-stat">
+      <div className="home-stat__icon-wrap">
+        <Icon name={icon as Parameters<typeof Icon>[0]["name"]} size={22} />
+      </div>
+      <div className="home-stat__value">
+        <span ref={ref}>{count.toLocaleString()}</span>
+        <span className="home-stat__suffix">{suffix}</span>
+      </div>
+      <div className="home-stat__label">{label}</div>
+    </div>
   );
 }
 
-function HomeInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+/* ─── 3D Revolving Carousel ─── */
+function FeaturedCarousel({ events, loading }: { events: PublicEventListRes[]; loading: boolean }) {
+  const n = Math.min(events.length, 7);
+  const [current, setCurrent] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const angleStep = n > 0 ? 360 / n : 0;
+  const radius = Math.max(280, n * 46);
 
-  const [feed, setFeed] = useState<PublicEventListRes[]>([]);
+  const startTimer = () => {
+    clearInterval(timerRef.current);
+    if (n > 1) timerRef.current = setInterval(() => setCurrent((c) => (c + 1) % n), 3600);
+  };
+  useEffect(() => {
+    startTimer();
+    return () => clearInterval(timerRef.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n]);
+
+  function go(dir: number) { setCurrent((c) => (c + dir + n) % n); startTimer(); }
+
+  const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+  if (loading) {
+    return (
+      <div className="fc fc--loading">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="skeleton" style={{ width: 195, height: 275, borderRadius: 12, flexShrink: 0 }} />
+        ))}
+      </div>
+    );
+  }
+  if (events.length === 0) return <p className="home-section__empty">No featured events right now.</p>;
+
+  const visible = events.slice(0, n);
+
+  return (
+    <div className="fc" onMouseEnter={() => clearInterval(timerRef.current)} onMouseLeave={startTimer}>
+      <div className="fc__scene">
+        <div className="fc__track" style={{ transform: `rotateY(${-current * angleStep}deg)` }}>
+          {visible.map((event, i) => {
+            const isActive = i === current;
+            return (
+              <div
+                key={event.id}
+                className={`fc__item${isActive ? " fc__item--on" : ""}`}
+                style={{ transform: `rotateY(${i * angleStep}deg) translateZ(${radius}px)` }}
+                onClick={() => !isActive && go(i > current ? 1 : -1)}
+              >
+                {isActive ? (
+                  <Link href={`/events/${event.id}`} className="fc__card">
+                    <div className="fc__card-img">
+                      {event.coverImageId
+                        ? <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
+                        : <div className="fc__card-fallback"><Icon name="image" size={28} /></div>}
+                    </div>
+                    <div className="fc__card-body">
+                      {event.categoryName && <span className="fc__cat">{event.categoryName}</span>}
+                      <h3 className="fc__title">{event.title}</h3>
+                      <div className="fc__meta">
+                        <span><Icon name="calendar" size={11} />{fmt(event.startDate)}</span>
+                        {event.city && <span><Icon name="map-pin" size={11} />{event.city}</span>}
+                      </div>
+                      <span className="fc__price">{event.free ? "Free" : event.minPrice != null ? `NPR ${event.minPrice.toLocaleString()}` : ""}</span>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="fc__card fc__card--dim">
+                    <div className="fc__card-img">
+                      {event.coverImageId
+                        ? <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
+                        : <div className="fc__card-fallback"><Icon name="image" size={28} /></div>}
+                    </div>
+                    <div className="fc__card-body"><h3 className="fc__title">{event.title}</h3></div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {n > 1 && (
+        <>
+          <button className="fc__nav fc__nav--l" onClick={() => go(-1)} aria-label="Previous"><Icon name="chevron-left" size={16} /></button>
+          <button className="fc__nav fc__nav--r" onClick={() => go(1)} aria-label="Next"><Icon name="chevron-right" size={16} /></button>
+          <div className="fc__dots">
+            {visible.map((_, i) => (
+              <button key={i} className={`fc__dot${i === current ? " fc__dot--on" : ""}`} onClick={() => { setCurrent(i); startTimer(); }} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ─── Compact upcoming list ─── */
+function UpcomingList({ events, loading }: { events: PublicEventListRes[]; loading: boolean }) {
+  const fmt = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const badge = (d: string) => {
+    const diff = Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
+    if (diff <= 0) return "Now";
+    if (diff === 1) return "Tomorrow";
+    if (diff <= 7) return `${diff}d`;
+    return null;
+  };
+
+  if (loading) return (
+    <div className="up-list">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="skeleton" style={{ height: 58, borderRadius: 10 }} />
+      ))}
+    </div>
+  );
+  if (events.length === 0) return <p className="home-section__empty">No upcoming events right now.</p>;
+
+  return (
+    <div className="up-list">
+      {events.slice(0, 6).map((e) => {
+        const b = badge(e.startDate);
+        return (
+          <Link key={e.id} href={`/events/${e.id}`} className="up-item">
+            <div className="up-item__img">
+              {e.coverImageId
+                ? <img src={publicFileUrl(e.coverImageId)} alt={e.title} loading="lazy" />
+                : <div className="up-item__img-fb"><Icon name="calendar" size={13} /></div>}
+            </div>
+            <div className="up-item__info">
+              <span className="up-item__title">{e.title}</span>
+              <span className="up-item__meta">
+                <Icon name="calendar" size={11} />{fmt(e.startDate)}
+                {e.city && <><Icon name="map-pin" size={11} />{e.city}</>}
+              </span>
+            </div>
+            {b && <span className="up-item__badge">{b}</span>}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const router = useRouter();
+  const [searchDraft, setSearchDraft] = useState("");
   const [featured, setFeatured] = useState<PublicEventListRes[]>([]);
   const [upcoming, setUpcoming] = useState<PublicEventListRes[]>([]);
-  const [categories, setCategories] = useState<MasterDataRes[]>([]);
-  const [eventTypes, setEventTypes] = useState<MasterDataRes[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [searchDraft, setSearchDraft] = useState(searchParams.get("search") || "");
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const loadingMoreRef = useRef(false);
+  const [loadingF, setLoadingF] = useState(true);
+  const [loadingU, setLoadingU] = useState(true);
 
-  // Filter state from URL
-  const search = searchParams.get("search") || "";
-  const categoryId = searchParams.get("categoryId") || "";
-  const eventTypeId = searchParams.get("eventTypeId") || "";
-  const city = searchParams.get("city") || "";
-  const startDate = searchParams.get("startDate") || "";
-  const endDate = searchParams.get("endDate") || "";
-  const minPrice = searchParams.get("minPrice") || "";
-  const maxPrice = searchParams.get("maxPrice") || "";
-  const isFree = searchParams.get("isFree") === "1";
-  const sort = searchParams.get("sort") || "";
-
-  const updateParams = useCallback((updates: Record<string, string | null>) => {
-    const next = new URLSearchParams(searchParams.toString());
-    Object.entries(updates).forEach(([k, v]) => {
-      if (v === null || v === "") next.delete(k); else next.set(k, v);
-    });
-    router.push(`/?${next.toString()}`);
-  }, [searchParams, router]);
-
-  const hasFilters = !!(categoryId || eventTypeId || city || startDate || endDate || minPrice || maxPrice || isFree || search);
-
-  // Build search request from current filter state
-  function buildReq(pg: number): EventSearchReq {
-    return {
-      searchValue: search || undefined,
-      categoryId: categoryId ? Number(categoryId) : undefined,
-      eventTypeId: eventTypeId ? Number(eventTypeId) : undefined,
-      city: city || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      minPrice: minPrice ? Number(minPrice) : undefined,
-      maxPrice: maxPrice ? Number(maxPrice) : undefined,
-      isFree: isFree || undefined,
-      sortBy: sort === "PRICE" || sort === "POPULARITY" ? (sort as "PRICE" | "POPULARITY") : undefined,
-      page: pg,
-      size: PAGE_SIZE,
-    };
-  }
-
-  // Initial load: featured, upcoming, categories
   useEffect(() => {
-    Promise.all([
-      publicEventApi.getFeatured().catch(() => ({ data: [] as PublicEventListRes[] })),
-      publicEventApi.getUpcoming().catch(() => ({ data: [] as PublicEventListRes[] })),
-      masterDataApi.getEventCategories().catch(() => ({ data: [] as MasterDataRes[] })),
-      masterDataApi.getEventTypes().catch(() => ({ data: [] as MasterDataRes[] })),
-    ]).then(([f, u, c, et]) => {
-      setFeatured(f.data.slice(0, 3));
-      setUpcoming(u.data.slice(0, 3));
-      setCategories(c.data.filter((x) => x.active));
-      setEventTypes(et.data.filter((x) => x.active));
-    });
+    publicEventApi.getFeatured()
+      .then((r) => setFeatured(r.data.slice(0, 7)))
+      .catch(() => {})
+      .finally(() => setLoadingF(false));
+    publicEventApi.getUpcoming()
+      .then((r) => setUpcoming(r.data.slice(0, 6)))
+      .catch(() => {})
+      .finally(() => setLoadingU(false));
   }, []);
 
-  // Feed: reload page 1 when filters change
-  useEffect(() => {
-    setFeed([]);
-    setPage(1);
-    setHasMore(true);
-    setLoading(true);
-    publicEventApi.search(buildReq(1))
-      .then((res) => {
-        setFeed(res.data.content);
-        setHasMore(res.data.totalPages > 1);
-      })
-      .catch(() => setFeed([]))
-      .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, categoryId, eventTypeId, city, startDate, endDate, minPrice, maxPrice, isFree, sort]);
-
-  // Infinite scroll: load next pages
-  const loadMore = useCallback(async (nextPage: number) => {
-    if (loadingMoreRef.current || !hasMore) return;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    try {
-      const res = await publicEventApi.search(buildReq(nextPage));
-      setFeed((prev) => [...prev, ...res.data.content]);
-      setHasMore(nextPage < res.data.totalPages);
-      setPage(nextPage);
-    } catch {
-      // ignore
-    } finally {
-      setLoadingMore(false);
-      loadingMoreRef.current = false;
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, categoryId, eventTypeId, city, startDate, endDate, minPrice, maxPrice, isFree, sort, hasMore]);
-
-  // IntersectionObserver on sentinel
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !loadingMoreRef.current) {
-          loadMore(page + 1);
-        }
-      },
-      { rootMargin: "200px" }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [loadMore, page]);
-
-  function handleSearch(e: React.FormEvent) {
+  function handleSearch(e: FormEvent) {
     e.preventDefault();
-    updateParams({ search: searchDraft.trim() || null });
-  }
-
-  function clearFilters() {
-    setSearchDraft("");
-    router.push("/");
+    const q = searchDraft.trim();
+    router.push(q ? `/events?search=${encodeURIComponent(q)}` : "/events");
   }
 
   return (
     <div className="home-page">
-      {/* ── Hero ── */}
-      <section className="home-hero">
-        <div className="home-hero__bg-orbs" aria-hidden />
+
+      {/* ══ HERO ══ */}
+      <section className="home-hero home-hero--rich">
+        <div className="home-hero__canvas" aria-hidden>
+          <div className="home-orbit home-orbit--lg"><div className="home-orbit__planet home-orbit__planet--1" /></div>
+          <div className="home-orbit home-orbit--md"><div className="home-orbit__planet home-orbit__planet--2" /></div>
+          <div className="home-orbit home-orbit--sm"><div className="home-orbit__planet home-orbit__planet--3" /></div>
+          <div className="home-pulse home-pulse--1" />
+          <div className="home-pulse home-pulse--2" />
+          <div className="home-blob home-blob--a" />
+          <div className="home-blob home-blob--b" />
+          <div className="home-blob home-blob--c" />
+          {Array.from({ length: 18 }).map((_, i) => (
+            <div key={i} className="home-dot" style={{
+              "--x": `${8 + (i * 5.3) % 84}%`,
+              "--y": `${10 + (i * 7.7) % 80}%`,
+              "--d": `${(i * 0.4).toFixed(1)}s`,
+              "--s": `${3 + (i % 4)}px`,
+            } as React.CSSProperties} />
+          ))}
+          <div className="home-hero__grid" />
+        </div>
         <div className="home-hero__inner">
           <div className="home-hero__badge">
-            <Icon name="zap" size={12} />
+            <span className="home-hero__badge-dot" />
             Discover · Experience · Connect
           </div>
           <h1 className="home-hero__title">
             Your Gateway to<br />
-            <span className="home-hero__accent">Unforgettable Events</span>
+            <span className="home-hero__accent home-hero__accent--animated">Unforgettable Events</span>
           </h1>
           <p className="home-hero__sub">
-            Concerts, conferences, workshops &amp; more — find what&apos;s happening and be part of it.
+            Concerts, conferences, workshops &amp; more — find what&apos;s happening near you and be part of it.
           </p>
           <form className="home-hero__search" onSubmit={handleSearch}>
             <span className="home-hero__search-icon"><Icon name="search" size={18} /></span>
-            <input
-              type="text"
-              placeholder="Search events, venues, categories…"
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              className="home-hero__search-input"
-            />
+            <input type="text" placeholder="Search events, venues, categories…"
+              value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)}
+              className="home-hero__search-input" />
             <button type="submit" className="btn btn--primary">Search</button>
           </form>
           <div className="home-hero__cta-row">
-            <Link href="/events/featured" className="home-hero__cta-link">
-              <Icon name="star" size={14} /> Featured Events
-            </Link>
+            <Link href="/events/featured" className="home-hero__cta-link"><Icon name="star" size={13} /> Featured</Link>
             <span className="home-hero__cta-dot">·</span>
-            <Link href="/events/upcoming" className="home-hero__cta-link">
-              <Icon name="calendar" size={14} /> Upcoming Events
-            </Link>
+            <Link href="/events/upcoming" className="home-hero__cta-link"><Icon name="calendar" size={13} /> Upcoming</Link>
             <span className="home-hero__cta-dot">·</span>
-            <Link href="/organizer/register" className="home-hero__cta-link">
-              <Icon name="user-plus" size={14} /> Host an Event
-            </Link>
+            <Link href="/events" className="home-hero__cta-link"><Icon name="search" size={13} /> Browse All</Link>
+            <span className="home-hero__cta-dot">·</span>
+            <Link href="/organizer/register" className="home-hero__cta-link"><Icon name="user-plus" size={13} /> Host an Event</Link>
           </div>
+        </div>
+        <div className="home-hero__scroll-cue" aria-hidden>
+          <div className="home-hero__scroll-mouse"><div className="home-hero__scroll-wheel" /></div>
         </div>
       </section>
 
-      {/* ── Organizer slogan banner ── */}
+      {/* ══ ORGANIZER BANNER (overlaps hero bottom) ══ */}
       <section className="organizer-banner">
         <div className="organizer-banner__inner">
           <div className="organizer-banner__left">
-            <div className="organizer-banner__icon-wrap">
-              <Icon name="trending-up" size={22} />
-            </div>
+            <div className="organizer-banner__icon-wrap"><Icon name="trending-up" size={22} /></div>
             <div>
               <h2 className="organizer-banner__title">Manage your events with Uniora</h2>
-              <p className="organizer-banner__sub">
-                Ticketing, attendee management, analytics — everything in one platform.
-              </p>
+              <p className="organizer-banner__sub">Ticketing, attendee management, analytics — everything in one platform.</p>
             </div>
           </div>
           <Link href="/organizer/register" className="organizer-banner__cta">
@@ -215,195 +289,136 @@ function HomeInner() {
         </div>
       </section>
 
-      {/* ── 3-column events feed ── */}
-      <div className="home-feed-wrap">
-        <div className="home-feed">
-          {/* ── LEFT: Filters ── */}
-          <aside className="home-filters">
-            <div className="home-filters__head">
-              <Icon name="filter" size={15} />
-              <span>Filters</span>
-              {hasFilters && (
-                <button className="home-filters__clear" onClick={clearFilters}>Clear all</button>
-              )}
-            </div>
-
-            <div className="home-filters__group">
-              <label>Category</label>
-              <select className="form-select form-select--sm" value={categoryId}
-                onChange={(e) => updateParams({ categoryId: e.target.value })}>
-                <option value="">All categories</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-
-            <div className="home-filters__group">
-              <label>Event Type</label>
-              <select className="form-select form-select--sm" value={eventTypeId}
-                onChange={(e) => updateParams({ eventTypeId: e.target.value })}>
-                <option value="">All types</option>
-                {eventTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </div>
-
-            <div className="home-filters__group">
-              <label>City</label>
-              <input type="text" className="form-input form-input--sm"
-                key={city}
-                placeholder="Any city"
-                defaultValue={city}
-                onBlur={(e) => updateParams({ city: e.target.value })} />
-            </div>
-
-            <div className="home-filters__group">
-              <label>Date Range</label>
-              <input type="date" className="form-input form-input--sm" style={{ marginBottom: 6 }}
-                value={startDate}
-                onChange={(e) => updateParams({ startDate: e.target.value })} />
-              <input type="date" className="form-input form-input--sm"
-                value={endDate}
-                onChange={(e) => updateParams({ endDate: e.target.value })} />
-            </div>
-
-            <div className="home-filters__group">
-              <label>Price Range</label>
-              <div className="form-row" style={{ gap: 6 }}>
-                <input type="number" className="form-input form-input--sm" placeholder="Min"
-                  key={`min-${minPrice}`}
-                  defaultValue={minPrice}
-                  onBlur={(e) => updateParams({ minPrice: e.target.value })} />
-                <input type="number" className="form-input form-input--sm" placeholder="Max"
-                  key={`max-${maxPrice}`}
-                  defaultValue={maxPrice}
-                  onBlur={(e) => updateParams({ maxPrice: e.target.value })} />
-              </div>
-            </div>
-
-            <div className="home-filters__group">
-              <label className="home-filters__checkbox">
-                <input type="checkbox" checked={isFree}
-                  onChange={(e) => updateParams({ isFree: e.target.checked ? "1" : null })} />
-                Free events only
-              </label>
-            </div>
-
-            <div className="home-filters__group">
-              <label>Sort by</label>
-              <select className="form-select form-select--sm" value={sort}
-                onChange={(e) => updateParams({ sort: e.target.value })}>
-                <option value="">Earliest date</option>
-                <option value="PRICE">Lowest price</option>
-                <option value="POPULARITY">Most popular</option>
-              </select>
-            </div>
-          </aside>
-
-          {/* ── CENTER: Event feed ── */}
-          <main className="home-feed__main">
-            <div className="home-feed__bar">
-              <h2 className="home-feed__heading">
-                {hasFilters ? "Filtered Events" : "All Events"}
-              </h2>
-              {!loading && <span className="home-feed__count">{feed.length} shown</span>}
-            </div>
-
-            {loading ? (
-              <div className="home-feed__skeletons">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="event-post-skeleton">
-                    <div className="skeleton" style={{ height: 48, width: "55%", marginBottom: 16, borderRadius: 24 }} />
-                    <div className="skeleton" style={{ height: 220, borderRadius: 12, marginBottom: 16 }} />
-                    <div className="skeleton" style={{ height: 20, width: "75%", marginBottom: 8 }} />
-                    <div className="skeleton" style={{ height: 14, width: "90%", marginBottom: 8 }} />
-                    <div className="skeleton" style={{ height: 14, width: "60%" }} />
-                  </div>
-                ))}
-              </div>
-            ) : feed.length === 0 ? (
-              <div className="empty-state" style={{ paddingTop: 64 }}>
-                <Icon name="search" size={40} className="empty-state__icon" />
-                <p className="empty-state__text">No events found</p>
-                <p className="empty-state__hint">Try adjusting your filters or check back soon.</p>
-                {hasFilters && (
-                  <button className="btn btn--outline" style={{ marginTop: 16 }} onClick={clearFilters}>
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="home-feed__posts">
-                  {feed.map((e, i) => <EventPost key={e.id} event={e} index={i} />)}
-                </div>
-                <div ref={sentinelRef} className="home-feed__sentinel">
-                  {loadingMore && (
-                    <div className="home-feed__loading-more">
-                      <div className="spinner" />
-                      <span>Loading more events…</span>
-                    </div>
-                  )}
-                  {!hasMore && !loadingMore && feed.length > 0 && (
-                    <p className="home-feed__end">You&apos;ve seen all events</p>
-                  )}
-                </div>
-              </>
-            )}
-          </main>
-
-          {/* ── RIGHT: Sidebar ── */}
-          <aside className="home-sidebar">
-            {featured.length > 0 && (
-              <div className="home-sidebar__panel">
-                <div className="home-sidebar__panel-head">
-                  <Icon name="star" size={14} />
-                  <span>Featured</span>
-                  <Link href="/events/featured" className="home-sidebar__see-all">See all</Link>
-                </div>
-                <div className="home-sidebar__list">
-                  {featured.map((e) => <SidebarEventItem key={e.id} event={e} />)}
-                </div>
-              </div>
-            )}
-
-            {upcoming.length > 0 && (
-              <div className="home-sidebar__panel">
-                <div className="home-sidebar__panel-head">
-                  <Icon name="calendar" size={14} />
-                  <span>Upcoming</span>
-                  <Link href="/events/upcoming" className="home-sidebar__see-all">See all</Link>
-                </div>
-                <div className="home-sidebar__list">
-                  {upcoming.map((e) => <SidebarEventItem key={e.id} event={e} />)}
-                </div>
-              </div>
-            )}
-          </aside>
+      {/* ══ STATS (right after hero + banner) ══ */}
+      <section className="home-stats">
+        <div className="home-stats__inner">
+          <StatCard icon="calendar" value={500} suffix="+" label="Events Hosted" />
+          <div className="home-stats__divider" />
+          <StatCard icon="users" value={12000} suffix="+" label="Happy Attendees" />
+          <div className="home-stats__divider" />
+          <StatCard icon="user" value={150} suffix="+" label="Active Organizers" />
+          <div className="home-stats__divider" />
+          <StatCard icon="map-pin" value={30} suffix="+" label="Cities Covered" />
         </div>
-      </div>
+      </section>
+
+      {/* ══ SPOTLIGHT: featured carousel + upcoming list ══ */}
+      <section className="home-spotlight">
+        <div className="home-spotlight__inner">
+
+          {/* Left — 3D carousel */}
+          <div className="home-spotlight__left">
+            <div className="home-spotlight__panel-head">
+              <div>
+                <div className="home-section__pill home-section__pill--gold">
+                  <Icon name="star" size={11} /> Featured
+                </div>
+                <h2 className="home-spotlight__title">In the Spotlight</h2>
+              </div>
+              <Link href="/events/featured" className="home-section__all">
+                See all <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+            <FeaturedCarousel events={featured} loading={loadingF} />
+          </div>
+
+          <div className="home-spotlight__sep" />
+
+          {/* Right — upcoming list */}
+          <div className="home-spotlight__right">
+            <div className="home-spotlight__panel-head">
+              <div>
+                <div className="home-section__pill home-section__pill--blue">
+                  <Icon name="clock" size={11} /> Upcoming
+                </div>
+                <h2 className="home-spotlight__title">Coming Up</h2>
+              </div>
+              <Link href="/events/upcoming" className="home-section__all">
+                See all <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+            <UpcomingList events={upcoming} loading={loadingU} />
+          </div>
+        </div>
+      </section>
+
+      {/* ══ ORGANIZER CTA — clean centered ══ */}
+      <section className="home-org-cta">
+        <div className="home-org-cta__bg" aria-hidden>
+          <div className="home-org-cta__blob home-org-cta__blob--a" />
+          <div className="home-org-cta__blob home-org-cta__blob--b" />
+          <div className="home-org-cta__grid" />
+        </div>
+        <div className="home-org-cta__center">
+          <div className="home-section__pill home-section__pill--light">
+            <Icon name="trending-up" size={11} /> For Event Organizers
+          </div>
+          <h2 className="home-org-cta__headline">Ready to Host Your Own Event?</h2>
+          <p className="home-org-cta__sub">
+            Join hundreds of organizers using Uniora to plan, sell tickets, manage staff, and track performance — all in one place.
+          </p>
+
+          <div className="home-org-cta__tiles">
+            {[
+              { icon: "ticket",    title: "Ticket Sales",       desc: "Sell tickets online with eSewa & Khalti integration" },
+              { icon: "bar-chart", title: "Live Analytics",     desc: "Real-time attendance and revenue dashboards" },
+              { icon: "users",     title: "Staff Management",   desc: "Assign volunteers, gate keepers and tasks" },
+              { icon: "bell",      title: "Notifications",      desc: "Multi-channel updates to all your attendees" },
+            ].map(({ icon, title, desc }) => (
+              <div key={title} className="home-org-cta__tile">
+                <div className="home-org-cta__tile-icon">
+                  <Icon name={icon as Parameters<typeof Icon>[0]["name"]} size={20} />
+                </div>
+                <h3>{title}</h3>
+                <p>{desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="home-org-cta__actions">
+            <Link href="/organizer/register" className="btn btn--primary home-org-cta__btn-primary">
+              <Icon name="user-plus" size={16} /> Get Started Free
+            </Link>
+            <Link href="/about" className="btn btn--outline home-org-cta__btn-outline">
+              Learn More
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ══ HOW IT WORKS ══ */}
+      <section className="home-how">
+        <div className="home-how__inner">
+          <div className="home-section__pill home-section__pill--purple" style={{ margin: "0 auto 12px" }}>
+            <Icon name="zap" size={11} /> Simple &amp; Fast
+          </div>
+          <h2 className="home-how__title">How Uniora Works</h2>
+          <p className="home-how__sub">Three steps from discovery to experience</p>
+          <div className="home-steps">
+            <div className="home-step">
+              <div className="home-step__num">01</div>
+              <div className="home-step__icon-wrap"><Icon name="search" size={26} /></div>
+              <h3>Discover Events</h3>
+              <p>Browse hundreds of events by category, city, date or price. Smart filters to find exactly what you&apos;re looking for.</p>
+            </div>
+            <div className="home-step__connector" aria-hidden><Icon name="chevron-right" size={18} /></div>
+            <div className="home-step">
+              <div className="home-step__num">02</div>
+              <div className="home-step__icon-wrap"><Icon name="ticket" size={26} /></div>
+              <h3>Book Your Spot</h3>
+              <p>Secure tickets in minutes with fast checkout via eSewa or Khalti. Get instant confirmation to your inbox.</p>
+            </div>
+            <div className="home-step__connector" aria-hidden><Icon name="chevron-right" size={18} /></div>
+            <div className="home-step">
+              <div className="home-step__num">03</div>
+              <div className="home-step__icon-wrap"><Icon name="star" size={26} /></div>
+              <h3>Enjoy &amp; Share</h3>
+              <p>Show up, scan your QR ticket, and have an amazing time. Leave a review to help others discover great events.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </div>
-  );
-}
-
-function SidebarEventItem({ event }: { event: PublicEventListRes }) {
-  const fmtShort = (d: string) =>
-    new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-  return (
-    <Link href={`/events/${event.id}`} className="sidebar-event">
-      <div className="sidebar-event__img">
-        {event.coverImageId ? (
-          <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
-        ) : (
-          <div className="sidebar-event__img-fallback"><Icon name="image" size={16} /></div>
-        )}
-      </div>
-      <div className="sidebar-event__info">
-        <span className="sidebar-event__title">{event.title}</span>
-        <span className="sidebar-event__meta">
-          <Icon name="calendar" size={11} /> {fmtShort(event.startDate)}
-          {event.city && <>{" · "}{event.city}</>}
-        </span>
-      </div>
-    </Link>
   );
 }

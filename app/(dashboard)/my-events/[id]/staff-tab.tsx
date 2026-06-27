@@ -58,12 +58,12 @@ export default function StaffTab({ eventId }: { eventId: number }) {
 
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Contact</th><th>Role</th><th>Status</th><th style={{ width: 110 }}></th></tr></thead>
+            <thead><tr><th>Name</th><th>Contact</th><th>Role</th><th>Can Scan</th><th>Status</th><th style={{ width: 110 }}></th></tr></thead>
             <tbody>
               {loading ? Array.from({ length: 3 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: 5 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
+                <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
               )) : staff.length === 0 ? (
-                <tr><td colSpan={5}><div className="empty-state"><Icon name="user-plus" size={40} className="empty-state__icon" /><p className="empty-state__text">No staff assigned yet</p></div></td></tr>
+                <tr><td colSpan={6}><div className="empty-state"><Icon name="user-plus" size={40} className="empty-state__icon" /><p className="empty-state__text">No staff assigned yet</p></div></td></tr>
               ) : staff.map((s) => (
                 <tr key={s.id}>
                   <td style={{ fontWeight: 500, fontSize: 14 }}>{s.fullName}</td>
@@ -72,6 +72,11 @@ export default function StaffTab({ eventId }: { eventId: number }) {
                     {s.phone && <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}>{s.phone}</div>}
                   </td>
                   <td style={{ fontSize: 13 }}>{s.eventRole.replace(/_/g, " ")}</td>
+                  <td>
+                    {s.canScanTickets
+                      ? <span className="badge badge--active" style={{ fontSize: 11 }}>Yes</span>
+                      : <span className="badge badge--inactive" style={{ fontSize: 11 }}>No</span>}
+                  </td>
                   <td><span className={statusBadge(s.status)}>{s.status}</span></td>
                   <td style={{ display: "flex", gap: 6 }}>
                     {s.status === "INVITED" && (
@@ -104,11 +109,11 @@ function AddStaffModal({ eventId, open, onClose, onSuccess }: { eventId: number;
   const [searchValue, setSearchValue] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<SearchStaffUserRes | null>(null);
-  const [form, setForm] = useState<EventStaffReq>({ email: "", phone: "", fullName: "", eventRole: "VOLUNTEER", assignmentNote: "" });
+  const [form, setForm] = useState<EventStaffReq>({ email: "", phone: "", fullName: "", eventRole: "VOLUNTEER", assignmentNote: "", canScanTickets: false });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (open) { setStep("search"); setSearchValue(""); setSearchResult(null); setForm({ email: "", phone: "", fullName: "", eventRole: "VOLUNTEER", assignmentNote: "" }); }
+    if (open) { setStep("search"); setSearchValue(""); setSearchResult(null); setForm({ email: "", phone: "", fullName: "", eventRole: "VOLUNTEER", assignmentNote: "", canScanTickets: false }); }
   }, [open]);
 
   async function handleSearch() {
@@ -180,10 +185,19 @@ function AddStaffModal({ eventId, open, onClose, onSuccess }: { eventId: number;
           </div>
           <div className="form-group">
             <label>Role</label>
-            <select className="form-select" value={form.eventRole} onChange={(e) => setForm({ ...form, eventRole: e.target.value as EventRoleType })}>
+            <select className="form-select" value={form.eventRole} onChange={(e) => setForm({ ...form, eventRole: e.target.value as EventRoleType, canScanTickets: e.target.value === "GATE_KEEPER" ? true : form.canScanTickets })}>
               {EVENT_ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
             </select>
           </div>
+          {form.eventRole === "VOLUNTEER" && (
+            <div className="form-group">
+              <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontWeight: 400 }}>
+                <input type="checkbox" checked={!!form.canScanTickets} onChange={(e) => setForm({ ...form, canScanTickets: e.target.checked })} style={{ width: 16, height: 16, cursor: "pointer" }} />
+                Allow ticket scanning
+                <span style={{ color: "var(--text-tertiary)", fontSize: 12 }}>Can also act as a gate keeper</span>
+              </label>
+            </div>
+          )}
           <div className="form-group"><label>Note <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
             <textarea className="form-input" rows={2} value={form.assignmentNote} onChange={(e) => setForm({ ...form, assignmentNote: e.target.value })} style={{ resize: "vertical" }} />
           </div>
@@ -234,42 +248,45 @@ function EditStaffModal({ eventId, staff, onClose, onSuccess }: { eventId: numbe
   const { toast } = useToast();
   const [eventRole, setEventRole] = useState<EventRoleType>("VOLUNTEER");
   const [assignmentNote, setAssignmentNote] = useState("");
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [canScanTickets, setCanScanTickets] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [scanLoading, setScanLoading] = useState(false);
 
   useEffect(() => {
     if (staff) {
       setEventRole(staff.eventRole);
       setAssignmentNote(staff.assignmentNote || "");
-      setStartAt(toDatetimeLocal(staff.assignmentStartAt));
-      setEndAt(toDatetimeLocal(staff.assignmentEndAt));
+      setCanScanTickets(staff.canScanTickets);
     }
   }, [staff]);
 
   async function submit() {
     if (!staff) return;
-    if (startAt && endAt && startAt > endAt) { toast("Start must be before end", "error"); return; }
     setLoading(true);
     try {
       await eventStaffApi.updateRole(eventId, staff.id, { eventRole, assignmentNote });
-      await eventStaffApi.updateDates(eventId, staff.id, {
-        assignmentStartAt: startAt ? `${startAt}:00` : null,
-        assignmentEndAt: endAt ? `${endAt}:00` : null,
-      });
       toast(`${staff.fullName} updated`, "success");
       onSuccess();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
     finally { setLoading(false); }
   }
 
+  async function handleToggleScan() {
+    if (!staff) return;
+    setScanLoading(true);
+    try {
+      const res = await eventStaffApi.toggleScanPermission(eventId, staff.id);
+      setCanScanTickets(res.data as boolean);
+      toast(`Ticket scanning ${res.data ? "enabled" : "disabled"} for ${staff.fullName}`, "success");
+      onSuccess();
+    } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
+    finally { setScanLoading(false); }
+  }
+
   return (
     <Modal open={!!staff} onClose={onClose} title="Edit Staff Assignment">
       <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
-        Update role, duties, and access window for <strong>{staff?.fullName}</strong>.
-        {staff?.eventRole === "GATE_KEEPER" && (
-          <> Note: Gate Keeper access always follows the event&apos;s own start/end time regardless of dates set here.</>
-        )}
+        Update role and duties for <strong>{staff?.fullName}</strong>. Access dates follow the event&apos;s own schedule automatically.
       </p>
       <div className="form-group">
         <label>Role</label>
@@ -281,13 +298,23 @@ function EditStaffModal({ eventId, staff, onClose, onSuccess }: { eventId: numbe
         <label>Note <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
         <textarea className="form-input" rows={2} value={assignmentNote} onChange={(e) => setAssignmentNote(e.target.value)} style={{ resize: "vertical" }} />
       </div>
-      <div className="form-row">
-        <div className="form-group"><label>Access start <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
-          <input type="datetime-local" className="form-input" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></div>
-        <div className="form-group"><label>Access end <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
-          <input type="datetime-local" className="form-input" value={endAt} onChange={(e) => setEndAt(e.target.value)} /></div>
-      </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+      {staff?.eventRole === "VOLUNTEER" && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)", marginBottom: 8 }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>Ticket scanning</div>
+            <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}>
+              {canScanTickets ? "This volunteer can scan tickets at entry" : "This volunteer cannot scan tickets"}
+            </div>
+          </div>
+          <button
+            className={`btn btn--sm ${canScanTickets ? "btn--danger" : "btn--success"} ${scanLoading ? "btn--loading" : ""}`}
+            disabled={scanLoading}
+            onClick={handleToggleScan}>
+            {canScanTickets ? "Disable" : "Enable"}
+          </button>
+        </div>
+      )}
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
         <button className="btn btn--outline" onClick={onClose}>Cancel</button>
         <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`} disabled={loading} onClick={submit}>Save</button>
       </div>

@@ -26,7 +26,9 @@ export const navigation: NavSection[] = [
     items: [
       { label: "Bookings", href: "/admin/bookings", icon: "ticket", roles: ["SUPER_ADMIN"] },
       { label: "Payouts",  href: "/admin/payouts",  icon: "wallet", roles: ["SUPER_ADMIN"] },
-      { label: "Bookings", href: "/bookings",       icon: "ticket", roles: ["EVENT_ORGANIZER"] },
+      { label: "Staff",    href: "/admin/staff",    icon: "users",  roles: ["SUPER_ADMIN"] },
+      { label: "Bookings",       href: "/bookings",        icon: "ticket", roles: ["EVENT_ORGANIZER"] },
+      { label: "Payout Account", href: "/payout-account", icon: "wallet", roles: ["EVENT_ORGANIZER"] },
     ],
   },
   {

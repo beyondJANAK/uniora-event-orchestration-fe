@@ -52,17 +52,17 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen }: Props) {
             )}
             <ul>
               {section.items.map((item) => {
-                const isMasterData = item.href === "/master-data";
+                const hasSubSidebar = item.href === "/master-data" || item.href === "/reports";
                 const active =
                   pathname === item.href ||
                   (item.href !== "/dashboard" && pathname.startsWith(item.href));
                 return (
                   <li key={item.href}>
-                    {isMasterData ? (
+                    {hasSubSidebar ? (
                       <button
                         className={`sidebar__link ${active ? "sidebar__link--active" : ""}`}
                         title={collapsed ? item.label : undefined}
-                        onClick={() => router.push("/master-data")}
+                        onClick={() => router.push(item.href)}
                       >
                         <Icon name={item.icon} size={20} />
                         {!collapsed && <span>{item.label}</span>}

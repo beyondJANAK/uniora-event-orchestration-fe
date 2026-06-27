@@ -9,10 +9,11 @@ import Avatar from "./avatar";
 import Logo from "./logo";
 
 const LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/events/featured", label: "Featured" },
-  { href: "/events/upcoming", label: "Upcoming" },
-  { href: "/about", label: "About" },
+  { href: "/", label: "Home", exact: true },
+  { href: "/events", label: "Events", exact: true },
+  { href: "/events/featured", label: "Featured", exact: false },
+  { href: "/events/upcoming", label: "Upcoming", exact: false },
+  { href: "/about", label: "About", exact: false },
 ];
 
 export default function PublicNavbar() {
@@ -53,7 +54,7 @@ export default function PublicNavbar() {
 
         <nav className="public-navbar__links">
           {LINKS.map((l) => {
-            const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+            const active = l.exact ? pathname === l.href : pathname.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href}
                 className={`public-navbar__link${active ? " public-navbar__link--active" : ""}`}>
@@ -98,8 +99,8 @@ export default function PublicNavbar() {
             </div>
           ) : (
             <>
-              <Link href="/login" className="btn btn--outline btn--sm">Log in</Link>
-              <Link href="/register" className="btn btn--accent btn--sm">Sign up</Link>
+              <Link href="/login" className="btn btn--outline public-navbar__btn-login">Log in</Link>
+              <Link href="/register" className="btn btn--accent public-navbar__btn-signup">Sign up</Link>
             </>
           )}
           <button className="public-navbar__menu-btn" onClick={() => setMobileOpen((o) => !o)}
@@ -134,8 +135,8 @@ export default function PublicNavbar() {
           </>
         ) : (
           <div style={{ display: "flex", gap: 10, padding: "4px 0" }}>
-            <Link href="/login" className="btn btn--outline btn--sm" onClick={() => setMobileOpen(false)}>Log in</Link>
-            <Link href="/register" className="btn btn--accent btn--sm" onClick={() => setMobileOpen(false)}>Sign up</Link>
+            <Link href="/login" className="btn btn--outline public-navbar__btn-login" onClick={() => setMobileOpen(false)}>Log in</Link>
+            <Link href="/register" className="btn btn--accent public-navbar__btn-signup" onClick={() => setMobileOpen(false)}>Sign up</Link>
           </div>
         )}
       </div>

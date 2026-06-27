@@ -15,11 +15,14 @@ import FaqsTab from "./faqs-tab";
 import StaffTab from "./staff-tab";
 import AnalyticsTab from "./analytics-tab";
 import BookingsTab from "./bookings-tab";
+import TasksTab from "./tasks-tab";
 
-const TABS = ["Overview", "Tickets", "Bookings", "Images", "Schedule", "FAQs", "Staff", "Analytics"] as const;
+const ALL_TABS = ["Overview", "Tickets", "Bookings", "Images", "Schedule", "FAQs", "Staff", "Tasks", "Analytics"] as const;
+type TabType = typeof ALL_TABS[number];
 
 function statusBadge(s: string) {
   if (s === "PUBLISHED") return "badge badge--active";
+  if (s === "PENDING_APPROVAL") return "badge badge--pending";
   if (s === "SOLD_OUT") return "badge badge--pending";
   if (s === "ONGOING") return "badge badge--customer";
   if (s === "COMPLETED") return "badge badge--admin";
@@ -35,7 +38,7 @@ export default function EventManagementHubPage() {
 
   const [event, setEvent] = useState<EventRes | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<typeof TABS[number]>("Overview");
+  const [tab, setTab] = useState<TabType>("Overview");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
@@ -89,6 +92,10 @@ export default function EventManagementHubPage() {
   }
 
   const isTerminal = event.status === "CANCELLED" || event.status === "COMPLETED";
+  const withinOneDay = (() => {
+    const start = new Date(`${event.startDate}T${event.startTime}`);
+    return Date.now() + 24 * 60 * 60 * 1000 > start.getTime();
+  })();
 
   return (
     <div className="page">
@@ -105,7 +112,17 @@ export default function EventManagementHubPage() {
         </div>
         <div className="page__actions">
           {event.status === "DRAFT" && (
-            <button className="btn btn--success" onClick={handlePublish}><Icon name="check" size={16} /> Publish</button>
+            <button className="btn btn--success" onClick={handlePublish}><Icon name="check" size={16} /> Submit for Approval</button>
+          )}
+          {event.status === "PENDING_APPROVAL" && (
+            <span style={{ fontSize: 13, color: "var(--text-secondary)", padding: "6px 12px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+              Awaiting admin approval
+            </span>
+          )}
+          {event.status === "DRAFT" && event.rejectionReason && (
+            <span style={{ fontSize: 12, color: "var(--error)", padding: "6px 12px", background: "var(--error-light, #fef2f2)", borderRadius: "var(--radius-sm)", maxWidth: 280 }}>
+              Rejected: {event.rejectionReason}
+            </span>
           )}
           {!isTerminal && (
             <button className="btn btn--outline" style={{ color: "var(--error)", borderColor: "var(--error)" }} onClick={() => setCancelOpen(true)}>
@@ -121,18 +138,19 @@ export default function EventManagementHubPage() {
       </div>
 
       <div className="tabs">
-        {TABS.map((t) => (
+        {ALL_TABS.filter((t) => !(t === "Tickets" && event.free)).map((t) => (
           <button key={t} className={`tabs__tab ${tab === t ? "tabs__tab--active" : ""}`} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
 
       {tab === "Overview" && <OverviewTab event={event} onUpdated={fetchEvent} />}
-      {tab === "Tickets" && <TicketsTab eventId={eventId} isFree={event.free} maxCapacity={event.maxCapacity} />}
+      {tab === "Tickets" && <TicketsTab eventId={eventId} isFree={event.free} maxCapacity={event.maxCapacity} eventCurrencyId={event.currencyId} eventStartDate={event.startDate} eventStartTime={event.startTime} eventEndDate={event.endDate} eventEndTime={event.endTime} />}
       {tab === "Bookings" && <BookingsTab eventId={eventId} />}
       {tab === "Images" && <ImagesTab eventId={eventId} />}
       {tab === "Schedule" && <ScheduleTab eventId={eventId} />}
       {tab === "FAQs" && <FaqsTab eventId={eventId} />}
       {tab === "Staff" && <StaffTab eventId={eventId} />}
+      {tab === "Tasks" && <TasksTab eventId={eventId} />}
       {tab === "Analytics" && <AnalyticsTab eventId={eventId} />}
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel Event">

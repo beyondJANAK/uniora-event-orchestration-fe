@@ -157,6 +157,13 @@ export const NOTIFICATION_TEMPLATE_NAMES = [
   "FORGOT_PASSWORD",
   "WELCOME_VERIFY_EMAIL",
   "WELCOME_SET_PASSWORD",
+  "BOOKING_CONFIRMED",
+  "BOOKING_CANCELLED",
+  "PAYOUT_PROCESSED",
+  "EVENT_APPROVED",
+  "EVENT_REJECTED",
+  "EVENT_CANCELLED",
+  "REFUND_PROCESSED",
 ] as const;
 export type NotificationTemplateName = (typeof NOTIFICATION_TEMPLATE_NAMES)[number];
 
@@ -289,7 +296,7 @@ export interface NavSection {
 //  real wire field names, not the Java field names.
 // ════════════════════════════════════════════════════════════════
 
-export const EVENT_STATUSES = ["DRAFT", "PUBLISHED", "SOLD_OUT", "ONGOING", "COMPLETED", "CANCELLED"] as const;
+export const EVENT_STATUSES = ["DRAFT", "PENDING_APPROVAL", "PUBLISHED", "SOLD_OUT", "ONGOING", "COMPLETED", "CANCELLED"] as const;
 export type EventStatusType = (typeof EVENT_STATUSES)[number];
 
 export const STAFF_STATUSES = ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE", "REMOVED", "EXPIRED", "CANCELLED"] as const;
@@ -453,6 +460,7 @@ export interface EventRes {
   currencyId: number | null;
   currencyCode: string | null;
   cancellationReason: string | null;
+  rejectionReason: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
   active: boolean;
@@ -704,6 +712,7 @@ export interface EventStaffReq {
   fullName: string;
   eventRole: EventRoleType;
   assignmentNote?: string;
+  canScanTickets?: boolean;
 }
 
 export interface RemoveStaffReq {
@@ -741,12 +750,64 @@ export interface EventStaffRes {
   removedAt: string | null;
   removalReason: string | null;
   active: boolean;
+  canScanTickets: boolean;
 }
 
 export interface StaffConflictRes {
   eventTitle: string;
   startDate: string;
   endDate: string;
+}
+
+export type TaskStatusType = "PENDING" | "IN_PROGRESS" | "COMPLETED";
+
+export interface VolunteerTaskReq {
+  title: string;
+  description?: string;
+  dueAt?: string | null;
+  assignedToStaffId?: number | null;
+}
+
+export interface UpdateTaskStatusReq {
+  status: TaskStatusType;
+}
+
+export interface VolunteerTaskRes {
+  id: number;
+  eventId: number;
+  eventTitle: string | null;
+  title: string;
+  description: string | null;
+  dueAt: string | null;
+  assignedToStaffId: number | null;
+  assignedToName: string | null;
+  status: TaskStatusType;
+  completedAt: string | null;
+  createdDate: string;
+}
+
+export interface StaffIdentityRes {
+  id: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  createdDate: string;
+  totalAssignments: number;
+  history?: EventStaffRes[];
+}
+
+export interface ScanTicketReq {
+  bookingNumber: string;
+}
+
+export interface ScanTicketRes {
+  bookingNumber: string;
+  contactName: string;
+  contactEmail: string;
+  eventTitle: string;
+  alreadyCheckedIn: boolean;
+  checkedInAt: string | null;
+  status: string;
 }
 
 export interface SearchStaffUserRes {
@@ -790,6 +851,7 @@ export interface StaffAssignmentRes {
   validFrom: string | null;
   validTo: string | null;
   currentlyValid: boolean;
+  canScanTickets: boolean;
 }
 
 export interface StaffSessionRes {
@@ -921,10 +983,17 @@ export interface BookingListRes {
   cancelledReason: string | null;
   refundedAt: string | null;
   refundNote: string | null;
+  paymentConfirmed: boolean;
+  payoutId: number | null;
 }
 
 export interface CancelBookingReq {
   reason?: string;
+  refundAccountType?: string;
+  refundBankName?: string;
+  refundAccountHolderName?: string;
+  refundAccountNumber?: string;
+  refundWalletId?: string;
 }
 
 export interface MarkRefundedReq {
@@ -1027,6 +1096,8 @@ export interface OrganizerEarningsRes {
   pendingAmount: number;
   pendingBookingCount: number;
   payoutHistory: PayoutRes[];
+  payoutAccount: PayoutAccountRes | null;
+  hasUncompletedEvents: boolean;
 }
 
 export interface AdminBookingFilterReq extends SearchFilter {
@@ -1085,4 +1156,108 @@ export interface CategoryBreakdownRes {
 export interface BookingStatusBreakdownRes {
   status: string;
   count: number;
+}
+
+// ── Dashboard ──
+
+export interface DashboardStatusBreakdown {
+  status: string;
+  count: number;
+}
+
+export interface DashboardMonthlyTrend {
+  month: string;
+  bookingCount: number;
+  grossRevenue: number;
+  platformFees: number;
+}
+
+export interface DashboardTopEvent {
+  eventId: number;
+  eventTitle: string;
+  confirmedBookings: number;
+  grossRevenue: number;
+}
+
+export interface AdminDashboardRes {
+  totalEvents: number;
+  activeEvents: number;
+  completedEvents: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  totalRevenue: number;
+  platformFees: number;
+  pendingPayouts: number;
+  eventsByStatus: DashboardStatusBreakdown[];
+  monthlyTrend: DashboardMonthlyTrend[];
+  topEvents: DashboardTopEvent[];
+}
+
+export interface OrganizerDashboardRes {
+  totalEvents: number;
+  activeEvents: number;
+  completedEvents: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  grossRevenue: number;
+  platformFees: number;
+  netRevenue: number;
+  pendingPayout: number;
+  eventsByStatus: DashboardStatusBreakdown[];
+  monthlyTrend: DashboardMonthlyTrend[];
+  topEvents: DashboardTopEvent[];
+}
+
+// ── Report Tables ──
+
+export interface ReportFilterReq {
+  searchValue?: string;
+  status?: string;
+}
+
+export interface EventReportRow {
+  eventId: number;
+  title: string;
+  status: string;
+  categoryName: string;
+  eventTypeName: string;
+  organizerName: string | null;
+  startDate: string;
+  endDate: string;
+  city: string | null;
+  confirmedBookings: number;
+  grossRevenue: number;
+  platformFees: number;
+  organizerNet: number;
+}
+
+export interface BookingReportRow {
+  bookingId: number;
+  bookingNumber: string;
+  eventTitle: string;
+  customerName: string;
+  customerEmail: string;
+  status: string;
+  totalAmount: number;
+  platformFeeAmount: number;
+  organizerNetAmount: number;
+  createdDate: string;
+}
+
+export interface RevenueReportRow {
+  month: string;
+  confirmedBookings: number;
+  grossRevenue: number;
+  platformFees: number;
+  organizerNet: number;
+}
+
+export interface PayoutReportRow {
+  id: number;
+  organizerId: number;
+  organizerName: string | null;
+  amount: number;
+  bookingCount: number;
+  note: string | null;
+  paidAt: string;
 }

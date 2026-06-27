@@ -104,6 +104,11 @@ export default function EventDetailPage() {
 
   return (
     <div>
+      <div className="event-detail-back">
+        <button className="event-detail-back__btn" onClick={() => router.back()}>
+          <Icon name="chevron-left" size={16} /> Back
+        </button>
+      </div>
       <div className="event-hero">
         {event.coverImageId && (
           <img src={publicFileUrl(event.coverImageId)} alt={event.title} className="event-hero__cover" />
