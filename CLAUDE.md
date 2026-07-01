@@ -49,7 +49,7 @@ Environment variable: `NEXT_PUBLIC_API_URL=http://localhost:8080` (in `.env.loca
 │   ├── api.ts                   # API client with JWT refresh, URN/deviceId headers
 │   ├── auth-context.tsx         # React context for auth state (login/logout/user)
 │   └── navigation.ts            # Sidebar menu items
-├── middleware.ts                 # Placeholder (auth guard is client-side in layout)
+├── proxy.ts                 # Placeholder (auth guard is client-side in layout)
 └── .env.local                   # NEXT_PUBLIC_API_URL
 ```
 
