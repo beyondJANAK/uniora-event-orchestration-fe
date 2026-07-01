@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import Icon from "./icon";
+import NotificationBell from "./notification-bell";
+import Avatar from "./avatar";
 
 export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const { user, logout } = useAuth();
@@ -23,9 +25,10 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
         <Icon name="menu" size={22} />
       </button>
       <div className="topbar__spacer" />
+      <NotificationBell />
       <div className="topbar__profile" ref={ref}>
         <button className="topbar__profile-btn" onClick={() => setOpen(!open)}>
-          <div className="topbar__profile-avatar">{user?.fullName?.charAt(0) || "A"}</div>
+          <Avatar profileImageId={user?.profileImageId} fallbackText={user?.fullName?.charAt(0) || "A"} className="topbar__profile-avatar" />
           <span className="topbar__profile-name">{user?.fullName}</span>
           <Icon name="chevron-down" size={16} />
         </button>
