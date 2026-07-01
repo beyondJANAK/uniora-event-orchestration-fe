@@ -33,6 +33,7 @@ import type {
   AdminDashboardRes, OrganizerDashboardRes,
   ReportFilterReq, EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow,
 } from "./types";
+import { generateUuid } from "@/lib/uuid";
 
 export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 const AUTH       = "/auth/api/v1";
@@ -124,7 +125,7 @@ async function doRefresh(): Promise<string> {
 function buildHeaders(auth: boolean): Record<string, string> {
   const h: Record<string, string> = {
     "Content-Type": "application/json",
-    "URN": crypto.randomUUID(),
+    "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
   };
   if (auth) {
@@ -180,7 +181,7 @@ async function staffApi<T>(path: string, opts: FetchOpts = {}): Promise<GlobalAp
   const { method = "GET", body, auth = true } = opts;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "URN": crypto.randomUUID(),
+    "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
   };
   if (auth) {
@@ -377,7 +378,7 @@ export const storageApi = {
     formData.append("type", type);
 
     const headers: Record<string, string> = {
-      URN: crypto.randomUUID(),
+      URN: generateUuid(),
       deviceId: "WEB_ADMIN_PORTAL",
     };
     const token = getAccessToken();
@@ -404,7 +405,7 @@ export const storageApi = {
     const token = getAccessToken();
     const res = await fetch(`${BASE_URL}${DOCUMENT}/get-file/${id}`, {
       headers: {
-        "URN": crypto.randomUUID(),
+        "URN": generateUuid(),
         "deviceId": "WEB_ADMIN_PORTAL",
         ...(token ? { "Authorization": `Bearer ${token}` } : {}),
       },

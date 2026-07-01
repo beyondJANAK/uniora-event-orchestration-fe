@@ -7,6 +7,7 @@ import type { EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRo
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
+import { generateUuid } from "@/lib/uuid";
 
 function fmtNPR(n: number | null | undefined) {
   if (n == null) return "NPR 0";
@@ -32,7 +33,7 @@ function ExportButton({ tab, filter }: { tab: string; filter: { searchValue: str
     setExporting(true);
     const token = getAccessToken();
     const headers: Record<string, string> = {
-      URN: crypto.randomUUID(),
+      URN: generateUuid(),
       deviceId: "WEB_ADMIN_PORTAL",
       "Content-Type": "application/json",
     };
