@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { eventApi } from "@/lib/api";
+import { eventApi, eventCloneApi } from "@/lib/api";
 import type { EventRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
@@ -42,6 +42,7 @@ export default function EventManagementHubPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [cloneLoading, setCloneLoading] = useState(false);
 
   const fetchEvent = useCallback(async () => {
     setLoading(true);
@@ -73,6 +74,20 @@ export default function EventManagementHubPage() {
       fetchEvent();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
     finally { setCancelLoading(false); }
+  }
+
+  async function handleClone() {
+    if (!window.confirm("Clone this event? A draft copy will be created with all tickets, schedule, and FAQs.")) return;
+    setCloneLoading(true);
+    try {
+      const res = await eventCloneApi.clone(eventId);
+      toast("Event cloned successfully! Redirecting to the new draft…", "success");
+      setTimeout(() => router.push(`/my-events/${res.data}`), 1200);
+    } catch {
+      toast("Failed to clone event", "error");
+    } finally {
+      setCloneLoading(false);
+    }
   }
 
   async function handleDelete() {
@@ -112,7 +127,10 @@ export default function EventManagementHubPage() {
         </div>
         <div className="page__actions">
           {event.status === "DRAFT" && (
-            <button className="btn btn--success" onClick={handlePublish}><Icon name="check" size={16} /> Submit for Approval</button>
+            <>
+              <button className={`btn btn--outline ${cloneLoading ? "btn--loading" : ""}`} disabled={cloneLoading} onClick={handleClone}><Icon name="copy" size={16} /> Clone Event</button>
+              <button className="btn btn--success" onClick={handlePublish}><Icon name="check" size={16} /> Submit for Approval</button>
+            </>
           )}
           {event.status === "PENDING_APPROVAL" && (
             <span style={{ fontSize: 13, color: "var(--text-secondary)", padding: "6px 12px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>

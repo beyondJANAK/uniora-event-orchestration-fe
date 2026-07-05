@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { publicEventApi, authApi, bookingApi } from "@/lib/api";
-import type { PublicEventDetailRes, BookingItemReq, PaymentGatewayType } from "@/lib/types";
+import type { PublicEventDetailRes, BookingItemReq, PaymentGatewayType, ValidateDiscountRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 
@@ -19,6 +19,10 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [gateway, setGateway] = useState<PaymentGatewayType>("ESEWA");
   const [form, setForm] = useState({ contactName: "", contactEmail: "", contactPhone: "" });
+  const [promoCode, setPromoCode] = useState("");
+  const [promoValidating, setPromoValidating] = useState(false);
+  const [promoResult, setPromoResult] = useState<ValidateDiscountRes | null>(null);
+  const [promoError, setPromoError] = useState("");
 
   useEffect(() => {
     if (!eventId) return;
@@ -46,11 +50,26 @@ export default function CheckoutPage() {
   });
   const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
 
+  async function handleApplyPromo() {
+    if (!promoCode.trim()) return;
+    setPromoValidating(true);
+    setPromoError("");
+    setPromoResult(null);
+    try {
+      const res = await bookingApi.validatePromoCode(promoCode.trim(), eventId, total);
+      setPromoResult(res.data);
+    } catch (err) {
+      setPromoError(err instanceof Error ? err.message : "Invalid promo code");
+    } finally {
+      setPromoValidating(false);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const booking = await bookingApi.create({ eventId, items, ...form });
+      const booking = await bookingApi.create({ eventId, items, ...form, promoCode: promoResult ? promoCode.trim() : undefined });
       sessionStorage.removeItem(`checkout:${eventId}`);
 
       if (booking.data.status === "CONFIRMED") {
@@ -120,6 +139,25 @@ export default function CheckoutPage() {
             <input type="tel" className="form-input" value={form.contactPhone}
               onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
           </div>
+
+          {total > 0 && (
+            <div className="form-group">
+              <label>Promo / Discount Code (optional)</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input className="form-input" style={{ flex: 1 }} value={promoCode}
+                  onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setPromoResult(null); setPromoError(""); }}
+                  placeholder="Enter code" />
+                <button type="button" className={`btn btn--outline ${promoValidating ? "btn--loading" : ""}`}
+                  disabled={promoValidating || !promoCode.trim()} onClick={handleApplyPromo}>Apply</button>
+              </div>
+              {promoResult && (
+                <p style={{ fontSize: 12, color: "var(--success)", marginTop: 4 }}>
+                  {promoResult.description} — saves {event?.currencyCode || ""} {promoResult.discountAmount.toFixed(2)}
+                </p>
+              )}
+              {promoError && <p style={{ fontSize: 12, color: "var(--error)", marginTop: 4 }}>{promoError}</p>}
+            </div>
+          )}
 
           {total > 0 && (
             <div className="form-group">

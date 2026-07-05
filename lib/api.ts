@@ -32,6 +32,9 @@ import type {
   PlatformOverviewRes, MonthlyRevenueRes, TopEventRes, CategoryBreakdownRes, BookingStatusBreakdownRes,
   AdminDashboardRes, OrganizerDashboardRes,
   ReportFilterReq, EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow,
+  TransferBookingReq, ValidateDiscountRes,
+  CreateDiscountCodeReq, DiscountCodeRes,
+  WaitlistEntryRes,
 } from "./types";
 import { generateUuid } from "@/lib/uuid";
 
@@ -690,6 +693,10 @@ export const bookingApi = {
   getReceipt: (id: number) => api<ReceiptRes>(`${EVENT}/bookings/${id}/receipt`),
   cancel: (id: number, data?: CancelBookingReq) =>
     api<void>(`${EVENT}/bookings/${id}/cancel`, { method: "POST", body: { data: data ?? {} } }),
+  transfer: (id: number, data: TransferBookingReq) =>
+    api<void>(`${EVENT}/bookings/${id}/transfer`, { method: "POST", body: { data } }),
+  validatePromoCode: (code: string, eventId: number, subtotal: number) =>
+    api<ValidateDiscountRes>(`${EVENT}/discount-codes/validate?code=${encodeURIComponent(code)}&eventId=${eventId}&subtotal=${subtotal}`, { auth: false }),
 };
 
 // ════════════════════════════════════════
@@ -782,4 +789,39 @@ export const adminStaffApi = {
 export const dashboardApi = {
   getAdminDashboard: () => api<AdminDashboardRes>(`${EVENT}/admin/dashboard`),
   getOrganizerDashboard: () => api<OrganizerDashboardRes>(`${EVENT}/organizer/dashboard`),
+};
+
+// ════════════════════════════════════════
+//  Event Cloning
+// ════════════════════════════════════════
+
+export const eventCloneApi = {
+  clone: (id: number) => api<number>(`${EVENT}/events/my-events/${id}/clone`, { method: "POST" }),
+};
+
+// ════════════════════════════════════════
+//  Discount Codes (Organizer)
+// ════════════════════════════════════════
+
+export const discountCodeApi = {
+  create: (data: CreateDiscountCodeReq) =>
+    api<DiscountCodeRes>(`${EVENT}/discount-codes`, { method: "POST", body: { data } }),
+  listMyCodes: () => api<DiscountCodeRes[]>(`${EVENT}/discount-codes`),
+  validate: (code: string, eventId: number, subtotal: number) =>
+    api<ValidateDiscountRes>(`${EVENT}/discount-codes/validate?code=${encodeURIComponent(code)}&eventId=${eventId}&subtotal=${subtotal}`),
+  delete: (id: number) => api<void>(`${EVENT}/discount-codes/${id}`, { method: "DELETE" }),
+};
+
+// ════════════════════════════════════════
+//  Waitlist
+// ════════════════════════════════════════
+
+export const waitlistApi = {
+  join: (eventId: number) =>
+    api<WaitlistEntryRes>(`${EVENT}/events/${eventId}/waitlist`, { method: "POST" }),
+  leave: (eventId: number) =>
+    api<void>(`${EVENT}/events/${eventId}/waitlist`, { method: "DELETE" }),
+  getCount: (eventId: number) =>
+    api<number>(`${EVENT}/events/${eventId}/waitlist/count`, { auth: false }),
+  getMyEntries: () => api<WaitlistEntryRes[]>(`${EVENT}/waitlist/my`),
 };

@@ -1,8 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import Icon from "./icon";
 import Logo from "./logo";
+import { useAuth } from "@/lib/auth-context";
 
 export default function PublicFooter() {
+  const { user } = useAuth();
+  const isCustomer = user?.userType === "CUSTOMER";
+
   return (
     <footer className="public-footer">
       <div className="public-footer__inner">
@@ -44,6 +50,9 @@ export default function PublicFooter() {
             <Link href="/events">Browse Events</Link>
             <Link href="/organizer/register">Become an Organizer</Link>
             <Link href="/staff/login">Login as Staff</Link>
+            {isCustomer && (
+              <Link href="/my-bookings">My Bookings</Link>
+            )}
           </div>
         </div>
       </div>

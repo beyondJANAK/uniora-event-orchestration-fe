@@ -147,17 +147,63 @@ export default function AdminBookingsPage() {
 
       <Modal open={!!refundModal} onClose={() => setRefundModal(null)} title="Mark as Refunded">
         {refundModal?.payoutId && (
-          <div style={{ background: "var(--warning-bg, #fffbeb)", border: "1px solid var(--warning, #d97706)", borderRadius: 8, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <span style={{ color: "var(--warning, #d97706)", flexShrink: 0, marginTop: 1 }}><Icon name="alert-circle" size={18} /></span>
-            <p style={{ fontSize: 13, color: "var(--warning-text, #92400e)", margin: 0 }}>
+          <div style={{ background: "var(--warning-light)", border: "1px solid var(--warning)", borderRadius: 8, padding: "10px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <span style={{ color: "var(--warning)", flexShrink: 0, marginTop: 1 }}><Icon name="alert-circle" size={18} /></span>
+            <p style={{ fontSize: 13, color: "#92400e", margin: 0 }}>
               The organizer has already been paid out for this booking. Coordinate with the organizer to arrange the customer refund — they are responsible for returning the funds.
             </p>
           </div>
         )}
+
         <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>
           Confirm that <strong>{refundModal?.bookingNumber}</strong> has been refunded to the customer.
           Do this only after the actual money transfer is complete.
         </p>
+
+        {/* Refund account details submitted by the customer */}
+        {refundModal?.refundAccountType && (
+          <div style={{ background: "var(--bg-subtle)", border: "1px solid var(--border)", borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+            <p style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              Customer Refund Account
+            </p>
+            <div style={{ display: "grid", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                <span style={{ color: "var(--text-secondary)" }}>Method</span>
+                <span style={{ fontWeight: 600 }}>{refundModal.refundAccountType}</span>
+              </div>
+              {refundModal.refundAccountType === "BANK" ? (
+                <>
+                  {refundModal.refundBankName && (
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                      <span style={{ color: "var(--text-secondary)" }}>Bank</span>
+                      <span style={{ fontWeight: 500 }}>{refundModal.refundBankName}</span>
+                    </div>
+                  )}
+                  {refundModal.refundAccountHolderName && (
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                      <span style={{ color: "var(--text-secondary)" }}>Account Holder</span>
+                      <span style={{ fontWeight: 500 }}>{refundModal.refundAccountHolderName}</span>
+                    </div>
+                  )}
+                  {refundModal.refundAccountNumber && (
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                      <span style={{ color: "var(--text-secondary)" }}>Account Number</span>
+                      <span style={{ fontWeight: 600, fontFamily: "monospace", letterSpacing: "0.05em" }}>{refundModal.refundAccountNumber}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                refundModal.refundWalletId && (
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Wallet ID / Phone</span>
+                    <span style={{ fontWeight: 600, fontFamily: "monospace" }}>{refundModal.refundWalletId}</span>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="form-group">
           <label>Refund note (optional)</label>
           <input type="text" className="form-input" value={refundNote} onChange={(e) => setRefundNote(e.target.value)} placeholder="e.g. eSewa reverse txn #123456" />

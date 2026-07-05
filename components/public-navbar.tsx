@@ -124,11 +124,6 @@ export default function PublicNavbar() {
             <Link href={accountHref} className="public-navbar__mobile-link" onClick={() => setMobileOpen(false)}>
               {accountLabel}
             </Link>
-            {isCustomer && (
-              <Link href="/my-bookings" className="public-navbar__mobile-link" onClick={() => setMobileOpen(false)}>
-                My Bookings
-              </Link>
-            )}
             <button className="public-navbar__mobile-link public-navbar__mobile-link--danger" onClick={() => { logout(); setMobileOpen(false); }}>
               Logout
             </button>

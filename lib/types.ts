@@ -923,6 +923,7 @@ export interface CreateBookingReq {
   contactName: string;
   contactEmail: string;
   contactPhone?: string;
+  promoCode?: string;
 }
 
 export interface InitiatePaymentReq {
@@ -965,6 +966,8 @@ export interface BookingRes {
   createdDate: string;
   cancelledAt: string | null;
   cancelledReason: string | null;
+  discountCode: string | null;
+  discountAmount: number | null;
   items: BookingItemRes[];
   latestPayment: PaymentRes | null;
 }
@@ -985,6 +988,11 @@ export interface BookingListRes {
   refundNote: string | null;
   paymentConfirmed: boolean;
   payoutId: number | null;
+  refundAccountType: string | null;
+  refundBankName: string | null;
+  refundAccountHolderName: string | null;
+  refundAccountNumber: string | null;
+  refundWalletId: string | null;
 }
 
 export interface CancelBookingReq {
@@ -1260,4 +1268,63 @@ export interface PayoutReportRow {
   bookingCount: number;
   note: string | null;
   paidAt: string;
+}
+
+// ── Discount Codes ──
+
+export type DiscountCodeType = "PERCENTAGE" | "FIXED";
+
+export interface CreateDiscountCodeReq {
+  code: string;
+  eventId?: number | null;
+  type: DiscountCodeType;
+  value: number;
+  maxUses?: number | null;
+  validFrom?: string | null;
+  validTo?: string | null;
+}
+
+export interface DiscountCodeRes {
+  id: number;
+  code: string;
+  eventId: number | null;
+  eventTitle: string | null;
+  type: DiscountCodeType;
+  value: number;
+  maxUses: number | null;
+  usedCount: number;
+  validFrom: string | null;
+  validTo: string | null;
+  active: boolean;
+  createdDate: string;
+}
+
+export interface ValidateDiscountRes {
+  code: string;
+  discountAmount: number;
+  finalAmount: number;
+  description: string;
+}
+
+// ── Ticket Transfer ──
+
+export interface TransferBookingReq {
+  newName: string;
+  newEmail: string;
+  newPhone?: string;
+}
+
+// ── Waitlist ──
+
+export type WaitlistStatus = "WAITING" | "NOTIFIED" | "CONVERTED" | "CANCELLED";
+
+export interface WaitlistEntryRes {
+  id: number;
+  eventId: number;
+  eventTitle: string | null;
+  eventSlug: string | null;
+  position: number;
+  status: WaitlistStatus;
+  notifiedAt: string | null;
+  createdDate: string;
 }
