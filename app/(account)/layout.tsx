@@ -10,6 +10,7 @@ import Icon from "@/components/icon";
 const TABS = [
   { href: "/account", label: "Profile", icon: "user" },
   { href: "/account/security", label: "Security", icon: "lock" },
+  { href: "/account/waitlist", label: "My Waitlist", icon: "clock" },
 ];
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {

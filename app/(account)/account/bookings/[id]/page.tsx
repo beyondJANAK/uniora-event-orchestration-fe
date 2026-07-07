@@ -1,22 +1,23 @@
 "use client";
 
-"use client";
-
-import { useEffect, useState, useRef, type FormEvent } from "react";
-import { useParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { bookingApi, publicEventApi, feedbackApi } from "@/lib/api";
-import { downloadReceiptPdf } from "@/lib/receipt-pdf";
+import type { TransferBookingReq } from "@/lib/types";
+import { buildQrPayload, downloadReceiptPdf } from "@/lib/receipt-pdf";
 import type { BookingRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 
 export default function BookingDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const { toast } = useToast();
   const bookingId = Number(params.id);
 
   const [booking, setBooking] = useState<BookingRes | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [eventCompleted, setEventCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
@@ -33,30 +34,35 @@ export default function BookingDetailPage() {
   const [refundAccountHolderName, setRefundAccountHolderName] = useState("");
   const [refundAccountNumber, setRefundAccountNumber] = useState("");
   const [refundWalletId, setRefundWalletId] = useState("");
-  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [showTransferForm, setShowTransferForm] = useState(false);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferName, setTransferName] = useState("");
+  const [transferEmail, setTransferEmail] = useState("");
+  const [transferPhone, setTransferPhone] = useState("");
 
   useEffect(() => {
     if (!bookingId) return;
     bookingApi.getById(bookingId).then((res) => {
-      setBooking(res.data);
-      return publicEventApi.getDetail(res.data.eventId).then((eventRes) => {
+      const b = res.data;
+      setBooking(b);
+      if (b.status === "CONFIRMED") {
+        QRCode.toDataURL(buildQrPayload(b), { width: 200, margin: 1, errorCorrectionLevel: "M" })
+          .then(setQrDataUrl)
+          .catch(() => {});
+      }
+      return publicEventApi.getDetail(b.eventId).then((eventRes) => {
         setEventCompleted(eventRes.data.status === "COMPLETED");
         setEventStartDate(`${eventRes.data.startDate}T${eventRes.data.startTime}`);
       }).catch(() => {});
     }).finally(() => setLoading(false));
   }, [bookingId]);
 
-  useEffect(() => {
-    if (booking?.bookingNumber && qrCanvasRef.current) {
-      QRCode.toCanvas(qrCanvasRef.current, booking.bookingNumber, { width: 120, margin: 1 });
-    }
-  }, [booking?.bookingNumber]);
-
   async function handleDownload() {
+    if (!qrDataUrl) return;
     setDownloading(true);
     try {
       const res = await bookingApi.getReceipt(bookingId);
-      await downloadReceiptPdf(res.data);
+      await downloadReceiptPdf(res.data, qrDataUrl);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to generate receipt", "error");
     } finally {
@@ -64,7 +70,9 @@ export default function BookingDetailPage() {
     }
   }
 
-  const withinOneDay = eventStartDate ? Date.now() + 24 * 60 * 60 * 1000 > new Date(eventStartDate).getTime() : false;
+  const withinOneDay = eventStartDate
+    ? Date.now() + 24 * 60 * 60 * 1000 > new Date(eventStartDate).getTime()
+    : false;
 
   async function handleCancel() {
     if (!booking) return;
@@ -97,7 +105,32 @@ export default function BookingDetailPage() {
       setShowCancelForm(false);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to cancel booking", "error");
-    } finally { setCancelling(false); }
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  async function handleTransfer(e: FormEvent) {
+    e.preventDefault();
+    if (!booking) return;
+    if (!transferName.trim() || !transferEmail.trim()) {
+      toast("Please fill in the new holder's name and email", "error");
+      return;
+    }
+    setTransferLoading(true);
+    try {
+      const req: TransferBookingReq = { newName: transferName.trim(), newEmail: transferEmail.trim(), newPhone: transferPhone.trim() || undefined };
+      await bookingApi.transfer(bookingId, req);
+      toast("Booking transferred successfully. Both parties have been notified.", "success");
+      const res = await bookingApi.getById(bookingId);
+      setBooking(res.data);
+      setShowTransferForm(false);
+      setTransferName(""); setTransferEmail(""); setTransferPhone("");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to transfer booking", "error");
+    } finally {
+      setTransferLoading(false);
+    }
   }
 
   async function handleFeedbackSubmit(e: FormEvent) {
@@ -116,52 +149,126 @@ export default function BookingDetailPage() {
   }
 
   if (loading) {
-    return <div className="card"><div className="card__body"><div className="skeleton" style={{ height: 240, borderRadius: 8 }} /></div></div>;
+    return (
+      <div className="card">
+        <div className="card__body">
+          <div className="skeleton" style={{ height: 240, borderRadius: 8 }} />
+        </div>
+      </div>
+    );
   }
 
   if (!booking) {
     return (
-      <div className="card"><div className="card__body">
-        <div className="empty-state"><Icon name="alert-circle" size={40} className="empty-state__icon" /><p className="empty-state__text">Booking not found</p></div>
-      </div></div>
+      <div className="card">
+        <div className="card__body">
+          <div className="empty-state">
+            <Icon name="alert-circle" size={40} className="empty-state__icon" />
+            <p className="empty-state__text">Booking not found</p>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
+      {/* Back button */}
+      <div>
+        <button
+          className="btn btn--outline btn--sm"
+          onClick={() => router.push("/my-bookings")}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+        >
+          <Icon name="chevron-left" size={15} /> Back to My Bookings
+        </button>
+      </div>
+
       <div className="card">
         <div className="card__body">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
+          {/* Header */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
             <div>
               <h2 style={{ fontSize: 18, fontWeight: 700 }}>{booking.eventTitle}</h2>
-              <p style={{ color: "var(--text-secondary)", fontSize: 14 }}>Booking {booking.bookingNumber}</p>
+              <p style={{ color: "var(--text-secondary)", fontSize: 13, marginTop: 2 }}>
+                Booking #{booking.bookingNumber}
+              </p>
             </div>
-            <span className={`badge ${booking.status === "CONFIRMED" ? "badge--active" : "badge--inactive"}`}>{booking.status.replace("_", " ")}</span>
+            <span className={`badge ${booking.status === "CONFIRMED" ? "badge--active" : booking.status === "PENDING_PAYMENT" ? "badge--pending" : "badge--inactive"}`}>
+              {booking.status.replace(/_/g, " ")}
+            </span>
           </div>
 
-          {booking.items.map((item) => (
-            <div key={item.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0" }}>
-              <span>{item.ticketTypeNameSnapshot} × {item.quantity}</span>
-              <span>{item.subtotal.toFixed(2)}</span>
+          {/* Contact info */}
+          <div style={{ display: "flex", gap: 24, marginBottom: 20, flexWrap: "wrap" }}>
+            <div>
+              <p style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 2 }}>Name</p>
+              <p style={{ fontSize: 14, fontWeight: 500 }}>{booking.contactName}</p>
             </div>
-          ))}
-          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, paddingTop: 10, borderTop: "1px solid var(--border)", marginTop: 8 }}>
-            <span>Total</span>
-            <span>{booking.currencyCode || ""} {booking.totalAmount.toFixed(2)}</span>
-          </div>
-
-          {booking.status === "CONFIRMED" && (
-            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 16, flexWrap: "wrap" }}>
+            <div>
+              <p style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 2 }}>Email</p>
+              <p style={{ fontSize: 14 }}>{booking.contactEmail}</p>
+            </div>
+            {booking.contactPhone && (
               <div>
-                <button className={`btn btn--primary ${downloading ? "btn--loading" : ""}`} disabled={downloading} onClick={handleDownload}>
-                  <Icon name="download" size={16} /> Download Receipt
-                </button>
-                <p style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 6 }}>PDF includes QR code for verification</p>
+                <p style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 2 }}>Phone</p>
+                <p style={{ fontSize: 14 }}>{booking.contactPhone}</p>
               </div>
-              <canvas ref={qrCanvasRef} style={{ borderRadius: 4, border: "1px solid var(--border)" }} />
+            )}
+          </div>
+
+          {/* Ticket items */}
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+            {booking.items.map((item) => (
+              <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 0", borderBottom: "1px solid var(--border-subtle, var(--border))" }}>
+                <span style={{ fontSize: 14 }}>{item.ticketTypeNameSnapshot}</span>
+                <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                  {item.quantity} × {(booking.currencyCode || "NPR")} {item.unitPrice.toFixed(2)}
+                </span>
+                <span style={{ fontSize: 14, fontWeight: 500, minWidth: 80, textAlign: "right" }}>
+                  {(booking.currencyCode || "NPR")} {item.subtotal.toFixed(2)}
+                </span>
+              </div>
+            ))}
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, paddingTop: 12, fontSize: 15 }}>
+              <span>Total</span>
+              <span>{booking.currencyCode || "NPR"} {booking.totalAmount.toFixed(2)}</span>
+            </div>
+          </div>
+
+          {/* QR code + download — CONFIRMED only */}
+          {booking.status === "CONFIRMED" && (
+            <div style={{ marginTop: 24, padding: "20px", background: "var(--bg-subtle)", borderRadius: "var(--radius)", border: "1px solid var(--border)" }}>
+              <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt="Booking QR Code" width={160} height={160} style={{ borderRadius: 6, border: "1px solid var(--border)", display: "block" }} />
+                  ) : (
+                    <div className="skeleton" style={{ width: 160, height: 160, borderRadius: 6 }} />
+                  )}
+                  <p style={{ fontSize: 11, color: "var(--text-secondary)", textAlign: "center" }}>
+                    Scan at entry for verification
+                  </p>
+                </div>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Your Entry QR Code</p>
+                  <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 14 }}>
+                    Show this QR code at the event entrance. It contains your complete booking details for staff verification.
+                  </p>
+                  <button
+                    className={`btn btn--primary btn--sm ${downloading ? "btn--loading" : ""}`}
+                    disabled={downloading || !qrDataUrl}
+                    onClick={handleDownload}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <Icon name="download" size={15} /> Download Receipt PDF
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
+          {/* Cancel */}
           {(booking.status === "PENDING_PAYMENT" || booking.status === "CONFIRMED") && (
             <div style={{ marginTop: 16 }}>
               {withinOneDay ? (
@@ -232,6 +339,47 @@ export default function BookingDetailPage() {
         </div>
       </div>
 
+      {/* Transfer */}
+      {booking.status === "CONFIRMED" && !withinOneDay && (
+        <div className="card">
+          <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Transfer Ticket</h3></div>
+          <div className="card__body">
+            {!showTransferForm ? (
+              <div>
+                <p style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12 }}>
+                  Transfer this booking to someone else. The new holder's name will appear on the ticket and both of you will receive an email confirmation.
+                </p>
+                <button className="btn btn--outline btn--sm" onClick={() => setShowTransferForm(true)}>
+                  <Icon name="send-right" size={14} /> Transfer Ticket
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleTransfer}>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>New Holder Name</label>
+                    <input className="form-input" value={transferName} onChange={(e) => setTransferName(e.target.value)} placeholder="Full name" required />
+                  </div>
+                  <div className="form-group">
+                    <label>New Holder Email</label>
+                    <input className="form-input" type="email" value={transferEmail} onChange={(e) => setTransferEmail(e.target.value)} placeholder="email@example.com" required />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>New Holder Phone (optional)</label>
+                  <input className="form-input" value={transferPhone} onChange={(e) => setTransferPhone(e.target.value)} placeholder="+977..." />
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="submit" className={`btn btn--primary btn--sm ${transferLoading ? "btn--loading" : ""}`} disabled={transferLoading}>Confirm Transfer</button>
+                  <button type="button" className="btn btn--outline btn--sm" onClick={() => setShowTransferForm(false)}>Cancel</button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Feedback */}
       {booking.status === "CONFIRMED" && eventCompleted && !feedbackSent && (
         <div className="card">
           <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Rate this event</h3></div>
@@ -241,7 +389,8 @@ export default function BookingDetailPage() {
                 <label>Rating</label>
                 <div style={{ display: "flex", gap: 4 }}>
                   {[1, 2, 3, 4, 5].map((n) => (
-                    <button type="button" key={n} onClick={() => setRating(n)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: n <= rating ? "var(--accent)" : "var(--text-tertiary)" }}>
+                    <button type="button" key={n} onClick={() => setRating(n)}
+                      style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: n <= rating ? "var(--accent)" : "var(--text-tertiary)" }}>
                       <Icon name="star" size={22} />
                     </button>
                   ))}
@@ -251,7 +400,9 @@ export default function BookingDetailPage() {
                 <label>Comment (optional)</label>
                 <textarea className="form-input" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Share your experience..." />
               </div>
-              <button type="submit" className={`btn btn--primary ${submittingFeedback ? "btn--loading" : ""}`} disabled={submittingFeedback}>Submit Feedback</button>
+              <button type="submit" className={`btn btn--primary ${submittingFeedback ? "btn--loading" : ""}`} disabled={submittingFeedback}>
+                Submit Feedback
+              </button>
             </form>
           </div>
         </div>

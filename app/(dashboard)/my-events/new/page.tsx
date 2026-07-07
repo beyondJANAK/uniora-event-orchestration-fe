@@ -7,6 +7,7 @@ import type { EventReq, MasterDataRes, VenueRes, CurrencyRes } from "@/lib/types
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import RichTextEditor from "@/components/rich-text-editor";
+import TypeCategoryPicker from "@/components/type-category-picker";
 import Link from "next/link";
 
 function emptyForm(): EventReq {
@@ -80,20 +81,8 @@ export default function NewEventPage() {
         <div className="form-group"><label>Full Description</label>
           <RichTextEditor value={form.description || ""} onChange={(html) => setForm({ ...form, description: html })} placeholder="Describe your event…" />
         </div>
-        <div className="form-row">
-          <div className="form-group"><label>Event Type</label>
-            <select className="form-select" value={form.eventTypeId} onChange={(e) => setForm({ ...form, eventTypeId: Number(e.target.value) })}>
-              <option value={0} disabled>Select…</option>
-              {eventTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </div>
-          <div className="form-group"><label>Category</label>
-            <select className="form-select" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}>
-              <option value={0} disabled>Select…</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
+        <TypeCategoryPicker label="Event Type" items={eventTypes} value={form.eventTypeId} onChange={(id) => setForm({ ...form, eventTypeId: id })} />
+        <TypeCategoryPicker label="Category" items={categories} value={form.categoryId} onChange={(id) => setForm({ ...form, categoryId: id })} />
         <div className="form-group"><label>Tags <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(comma separated)</span></label>
           <input className="form-input" placeholder="music, outdoor, family-friendly" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} />
         </div>

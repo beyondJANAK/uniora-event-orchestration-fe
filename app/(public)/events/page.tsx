@@ -7,6 +7,7 @@ import { publicEventApi, masterDataApi, publicFileUrl } from "@/lib/api";
 import type { PublicEventListRes, MasterDataRes, EventSearchReq } from "@/lib/types";
 import EventPost from "@/components/event-post";
 import Icon from "@/components/icon";
+import IconSelect from "@/components/icon-select";
 
 const PAGE_SIZE = 8;
 
@@ -176,21 +177,23 @@ function EventsInner() {
             </div>
 
             <div className="home-filters__group">
-              <label>Category</label>
-              <select className="form-select form-select--sm" value={categoryId}
-                onChange={(e) => updateParams({ categoryId: e.target.value })}>
-                <option value="">All categories</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <IconSelect
+                label="Category"
+                items={categories}
+                value={categoryId}
+                onChange={(v) => updateParams({ categoryId: v })}
+                allLabel="All Categories"
+              />
             </div>
 
             <div className="home-filters__group">
-              <label>Event Type</label>
-              <select className="form-select form-select--sm" value={eventTypeId}
-                onChange={(e) => updateParams({ eventTypeId: e.target.value })}>
-                <option value="">All types</option>
-                {eventTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              <IconSelect
+                label="Event Type"
+                items={eventTypes}
+                value={eventTypeId}
+                onChange={(v) => updateParams({ eventTypeId: v })}
+                allLabel="All Types"
+              />
             </div>
 
             <div className="home-filters__group">

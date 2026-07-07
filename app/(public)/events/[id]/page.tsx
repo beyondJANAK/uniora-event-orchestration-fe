@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { publicEventApi, publicFileUrl, feedbackApi } from "@/lib/api";
-import type { PublicEventDetailRes, EventScheduleRes, FeedbackRes, FeedbackSummaryRes } from "@/lib/types";
+import { publicEventApi, publicFileUrl, feedbackApi, waitlistApi } from "@/lib/api";
+import type { PublicEventDetailRes, EventScheduleRes, FeedbackRes, FeedbackSummaryRes, WaitlistEntryRes } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import Icon from "@/components/icon";
 
@@ -41,21 +41,55 @@ export default function EventDetailPage() {
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [feedback, setFeedback] = useState<FeedbackRes[]>([]);
   const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummaryRes | null>(null);
+  const [waitlistCount, setWaitlistCount] = useState<number | null>(null);
+  const [myWaitlistEntry, setMyWaitlistEntry] = useState<WaitlistEntryRes | null>(null);
+  const [waitlistLoading, setWaitlistLoading] = useState(false);
 
   useEffect(() => {
     if (!eventId) return;
     publicEventApi.getDetail(eventId)
-      .then((res) => setEvent(res.data))
+      .then((res) => {
+        setEvent(res.data);
+        if (res.data.status === "SOLD_OUT") {
+          waitlistApi.getCount(eventId).then((r) => setWaitlistCount(r.data)).catch(() => {});
+        }
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Event not found"))
       .finally(() => setLoading(false));
     feedbackApi.listForEvent(eventId).then((res) => setFeedback(res.data)).catch(() => {});
     feedbackApi.getSummary(eventId).then((res) => setFeedbackSummary(res.data)).catch(() => {});
-  }, [eventId]);
+    if (user) {
+      waitlistApi.getMyEntries().then((res) => {
+        const entry = res.data.find((e) => e.eventId === eventId && e.status !== "CANCELLED");
+        setMyWaitlistEntry(entry || null);
+      }).catch(() => {});
+    }
+  }, [eventId, user]);
 
   const totalSelected = useMemo(() => Object.values(quantities).reduce((a, b) => a + b, 0), [quantities]);
 
   function setQty(ticketTypeId: number, qty: number, max: number) {
     setQuantities((prev) => ({ ...prev, [ticketTypeId]: Math.max(0, Math.min(qty, max)) }));
+  }
+
+  async function handleWaitlist() {
+    if (!user) { router.push(`/login?next=/events/${eventId}`); return; }
+    setWaitlistLoading(true);
+    try {
+      if (myWaitlistEntry) {
+        await waitlistApi.leave(eventId);
+        setMyWaitlistEntry(null);
+        setWaitlistCount((c) => (c !== null ? Math.max(0, c - 1) : null));
+      } else {
+        const res = await waitlistApi.join(eventId);
+        setMyWaitlistEntry(res.data);
+        setWaitlistCount((c) => (c !== null ? c + 1 : 1));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setWaitlistLoading(false);
+    }
   }
 
   function handleProceed() {
@@ -299,11 +333,27 @@ export default function EventDetailPage() {
                 </div>
               ))
             )}
-            <button className="btn btn--accent btn--block" style={{ marginTop: 16 }}
-              disabled={allSoldOut || activeTickets.length === 0 || Boolean(salesNotOpen) || Boolean(salesClosed) || totalSelected === 0}
-              onClick={handleProceed}>
-              {allSoldOut ? "Sold Out" : totalSelected > 0 ? `Proceed to Checkout (${totalSelected})` : "Select Tickets"}
-            </button>
+            {allSoldOut ? (
+              <div style={{ marginTop: 16 }}>
+                <button className={`btn btn--block ${waitlistLoading ? "btn--loading" : ""} ${myWaitlistEntry ? "btn--outline" : "btn--accent"}`}
+                  disabled={waitlistLoading}
+                  onClick={handleWaitlist}>
+                  {myWaitlistEntry ? "Leave Waitlist" : "Join Waitlist"}
+                </button>
+                {waitlistCount !== null && (
+                  <p style={{ textAlign: "center", fontSize: 12, color: "var(--text-secondary)", marginTop: 6 }}>
+                    {waitlistCount} {waitlistCount === 1 ? "person" : "people"} on the waitlist
+                    {myWaitlistEntry && ` · You are #${myWaitlistEntry.position}`}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <button className="btn btn--accent btn--block" style={{ marginTop: 16 }}
+                disabled={activeTickets.length === 0 || Boolean(salesNotOpen) || Boolean(salesClosed) || totalSelected === 0}
+                onClick={handleProceed}>
+                {totalSelected > 0 ? `Proceed to Checkout (${totalSelected})` : "Select Tickets"}
+              </button>
+            )}
           </div>
         )}
       </div>

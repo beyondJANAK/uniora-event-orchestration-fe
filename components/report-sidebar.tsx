@@ -18,7 +18,7 @@ const ORGANIZER_ITEMS = [
   { key: "payouts",  label: "My Payouts",  icon: "wallet",    desc: "Your payout history" },
 ];
 
-export default function ReportSidebar() {
+export default function ReportSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user } = useAuth();
@@ -27,10 +27,12 @@ export default function ReportSidebar() {
   const active = searchParams.get("tab") ?? items[0].key;
 
   return (
-    <aside className="sub-sidebar">
+    <aside className={`sub-sidebar${collapsed ? " sub-sidebar--collapsed" : ""}`}>
       <div className="sub-sidebar__header">
-        <Icon name="bar-chart" size={14} />
-        <span>Reports</span>
+        {!collapsed && <><Icon name="bar-chart" size={14} /><span className="sub-sidebar__header-label">Reports</span></>}
+        <button className="sub-sidebar__toggle" onClick={onToggle} title={collapsed ? "Expand panel" : "Collapse panel"}>
+          <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={14} />
+        </button>
       </div>
       <nav className="sub-sidebar__nav">
         <ul>
@@ -39,6 +41,7 @@ export default function ReportSidebar() {
               <button
                 className={`sub-sidebar__link ${active === item.key ? "sub-sidebar__link--active" : ""}`}
                 onClick={() => router.push(`/reports?tab=${item.key}`)}
+                title={collapsed ? item.label : undefined}
               >
                 <span className="sub-sidebar__link-icon">
                   <Icon name={item.icon} size={15} />

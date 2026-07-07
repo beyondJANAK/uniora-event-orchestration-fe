@@ -153,7 +153,6 @@ export default function AdminEventsPage() {
                 <tr key={e.id}>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {e.featured && <Icon name="star" size={14} className="" />}
                       <div>
                         <div style={{ fontWeight: 500, fontSize: 14 }}>{e.title}</div>
                         <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}>{e.eventTypeName || "—"} · {e.categoryName || "—"}</div>
@@ -174,7 +173,7 @@ export default function AdminEventsPage() {
                         </>
                       ) : (
                         <>
-                          <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Unfeature" : "Feature"}><Icon name="star" size={14} /></button>
+                          <button className="btn btn--outline btn--sm" onClick={() => handleToggleFeatured(e)} title={e.featured ? "Remove from featured" : "Mark as featured"} style={e.featured ? { color: "var(--warning)" } : undefined}><Icon name="star" size={14} filled={e.featured} /></button>
                           <button className="btn btn--outline btn--sm" onClick={() => setStatusModal(e)} title="Force status change"><Icon name="edit" size={14} /></button>
                         </>
                       )}

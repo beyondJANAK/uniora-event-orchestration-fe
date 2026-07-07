@@ -7,6 +7,7 @@ import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
 import RichTextEditor from "@/components/rich-text-editor";
+import TypeCategoryPicker from "@/components/type-category-picker";
 
 function fmtDateTime(d: string | null) {
   if (!d) return "—";
@@ -159,18 +160,8 @@ function EditEventModal({ open, event, onClose, onSuccess }: { open: boolean; ev
       <div className="form-group"><label>Full Description</label>
         <RichTextEditor value={form.description || ""} onChange={(html) => setForm({ ...form, description: html })} rows={4} />
       </div>
-      <div className="form-row">
-        <div className="form-group"><label>Event Type</label>
-          <select className="form-select" value={form.eventTypeId} onChange={(e) => setForm({ ...form, eventTypeId: Number(e.target.value) })}>
-            {eventTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </div>
-        <div className="form-group"><label>Category</label>
-          <select className="form-select" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: Number(e.target.value) })}>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-      </div>
+      <TypeCategoryPicker label="Event Type" items={eventTypes} value={form.eventTypeId} onChange={(id) => setForm({ ...form, eventTypeId: id })} />
+      <TypeCategoryPicker label="Category" items={categories} value={form.categoryId} onChange={(id) => setForm({ ...form, categoryId: id })} />
       <div className="form-group"><label>Tags</label><input className="form-input" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} /></div>
       <div className="form-row">
         <div className="form-group"><label>Start Date</label><input type="date" className="form-input" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>

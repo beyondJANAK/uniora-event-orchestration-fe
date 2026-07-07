@@ -3,30 +3,37 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { publicEventApi, publicFileUrl } from "@/lib/api";
-import type { PublicEventListRes } from "@/lib/types";
+import { publicEventApi, masterDataApi, publicFileUrl } from "@/lib/api";
+import type { PublicEventListRes, MasterDataRes } from "@/lib/types";
 import Icon from "@/components/icon";
+import { resolveIconName } from "@/lib/icon-utils";
 
 /* ─── Animated counter ─── */
 function useCountUp(target: number, duration = 2000) {
   const [count, setCount] = useState(0);
-  const startedRef = useRef(false);
+  const animatingRef = useRef(false);
+  const rafRef = useRef<number | undefined>(undefined);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !startedRef.current) {
-        startedRef.current = true;
+      if (entry.isIntersecting && !animatingRef.current) {
+        animatingRef.current = true;
         const t0 = performance.now();
         const tick = (now: number) => {
           const p = Math.min((now - t0) / duration, 1);
           setCount(Math.floor((1 - Math.pow(1 - p, 4)) * target));
-          if (p < 1) requestAnimationFrame(tick);
+          if (p < 1) rafRef.current = requestAnimationFrame(tick);
+          else animatingRef.current = false;
         };
-        requestAnimationFrame(tick);
+        rafRef.current = requestAnimationFrame(tick);
+      } else if (!entry.isIntersecting) {
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        animatingRef.current = false;
+        setCount(0);
       }
-    }, { threshold: 0.4 });
+    }, { threshold: 0.5 });
     obs.observe(el);
     return () => obs.disconnect();
   }, [target, duration]);
@@ -190,13 +197,102 @@ function UpcomingList({ events, loading }: { events: PublicEventListRes[]; loadi
   );
 }
 
+const CAT_COLORS = ["#0ea5e9","#8b5cf6","#10b981","#ef4444","#f59e0b","#d97706","#06b6d4","#84cc16","#ec4899","#6366f1","#14b8a6","#f97316"];
+
 export default function HomePage() {
   const router = useRouter();
   const [searchDraft, setSearchDraft] = useState("");
   const [featured, setFeatured] = useState<PublicEventListRes[]>([]);
   const [upcoming, setUpcoming] = useState<PublicEventListRes[]>([]);
+  const [categories, setCategories] = useState<MasterDataRes[]>([]);
   const [loadingF, setLoadingF] = useState(true);
   const [loadingU, setLoadingU] = useState(true);
+
+  useEffect(() => {
+    const NAV_H = 68;
+    let animatingTo: number | null = null;
+    let rafId: number | undefined;
+    let touchStartY = 0;
+
+    function getStatsTarget(): number {
+      const el = document.getElementById("home-stats");
+      return el ? Math.max(0, el.offsetTop - NAV_H) : window.innerHeight;
+    }
+
+    // Thin glowing sweep line
+    const sweep = document.createElement("div");
+    sweep.className = "snap-sweep";
+    document.body.appendChild(sweep);
+
+    function triggerSweep(dir: "down" | "up") {
+      sweep.className = "snap-sweep";
+      void sweep.offsetWidth;
+      sweep.className = `snap-sweep snap-sweep--${dir}`;
+    }
+
+    function animateTo(to: number) {
+      if (animatingTo === to) return; // already going there
+      animatingTo = to;
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
+      triggerSweep(to > window.scrollY ? "down" : "up");
+      const from = window.scrollY;
+      const dur = 340;
+      const t0 = performance.now();
+      function tick(now: number) {
+        const p = Math.min((now - t0) / dur, 1);
+        const ease = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        window.scrollTo(0, from + (to - from) * ease);
+        if (p < 1) rafId = requestAnimationFrame(tick);
+        else animatingTo = null;
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function onWheel(e: WheelEvent) {
+      const target = getStatsTarget();
+      const scrollY = window.scrollY;
+      const animating = animatingTo !== null;
+
+      // Past stats: normal scroll
+      if (!animating && scrollY > target + 30) return;
+
+      // In snap zone (hero ↔ stats): always block native scroll
+      if (scrollY <= target + 30) {
+        e.preventDefault();
+        if (e.deltaY > 2 && scrollY < target - 5) animateTo(target); // snap down
+        else if (e.deltaY < -2 && scrollY > 5) animateTo(0);          // snap up
+      }
+    }
+
+    function onTouchStart(e: TouchEvent) { touchStartY = e.touches[0].clientY; }
+    function onTouchMove(e: TouchEvent) {
+      const target = getStatsTarget();
+      const scrollY = window.scrollY;
+      if (scrollY <= target + 30) e.preventDefault();
+    }
+    function onTouchEnd(e: TouchEvent) {
+      const target = getStatsTarget();
+      const scrollY = window.scrollY;
+      if (scrollY > target + 30) return;
+      const dy = touchStartY - e.changedTouches[0].clientY;
+      if (Math.abs(dy) < 25) return;
+      if (dy > 25 && scrollY < target - 5) animateTo(target);
+      else if (dy < -25 && scrollY > 5) animateTo(0);
+    }
+
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      if (rafId !== undefined) cancelAnimationFrame(rafId);
+      sweep.remove();
+    };
+  }, []);
 
   useEffect(() => {
     publicEventApi.getFeatured()
@@ -207,6 +303,9 @@ export default function HomePage() {
       .then((r) => setUpcoming(r.data.slice(0, 6)))
       .catch(() => {})
       .finally(() => setLoadingU(false));
+    masterDataApi.getEventCategories()
+      .then((r) => setCategories((r.data as MasterDataRes[]).filter((c) => c.active).slice(0, 12)))
+      .catch(() => {});
   }, []);
 
   function handleSearch(e: FormEvent) {
@@ -268,29 +367,29 @@ export default function HomePage() {
             <Link href="/organizer/register" className="home-hero__cta-link"><Icon name="user-plus" size={13} /> Host an Event</Link>
           </div>
         </div>
+        {/* Organizer bar — inside hero at bottom */}
+        <div className="home-hero__org-bar">
+          <div className="home-hero__org-card">
+            <div className="home-hero__org-card-left">
+              <div className="home-hero__org-card-icon"><Icon name="trending-up" size={20} /></div>
+              <div>
+                <p className="home-hero__org-card-title">Manage your events with Uniora</p>
+                <p className="home-hero__org-card-sub">Ticketing, attendee management, analytics — everything in one platform.</p>
+              </div>
+            </div>
+            <Link href="/organizer/register" className="home-hero__org-card-cta">
+              <Icon name="user-plus" size={14} /> Register as Organizer
+            </Link>
+          </div>
+        </div>
+
         <div className="home-hero__scroll-cue" aria-hidden>
           <div className="home-hero__scroll-mouse"><div className="home-hero__scroll-wheel" /></div>
         </div>
       </section>
 
-      {/* ══ ORGANIZER BANNER (overlaps hero bottom) ══ */}
-      <section className="organizer-banner">
-        <div className="organizer-banner__inner">
-          <div className="organizer-banner__left">
-            <div className="organizer-banner__icon-wrap"><Icon name="trending-up" size={22} /></div>
-            <div>
-              <h2 className="organizer-banner__title">Manage your events with Uniora</h2>
-              <p className="organizer-banner__sub">Ticketing, attendee management, analytics — everything in one platform.</p>
-            </div>
-          </div>
-          <Link href="/organizer/register" className="organizer-banner__cta">
-            <Icon name="user-plus" size={15} /> Register as Organizer
-          </Link>
-        </div>
-      </section>
-
-      {/* ══ STATS (right after hero + banner) ══ */}
-      <section className="home-stats">
+      {/* ══ STATS ══ */}
+      <section className="home-stats" id="home-stats">
         <div className="home-stats__inner">
           <StatCard icon="calendar" value={500} suffix="+" label="Events Hosted" />
           <div className="home-stats__divider" />
@@ -341,6 +440,41 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ══ BROWSE BY CATEGORY ══ */}
+      {categories.length > 0 && (
+        <section className="home-categories">
+          <div className="home-categories__inner">
+            <div className="home-categories__head">
+              <div>
+                <div className="home-section__pill home-section__pill--purple">
+                  <Icon name="tag" size={11} /> Categories
+                </div>
+                <h2 className="home-categories__title">Browse by Category</h2>
+              </div>
+              <Link href="/events" className="home-section__all">
+                All events <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+            <div className="home-cat-strip">
+              {categories.map((cat, i) => {
+                const icon = resolveIconName(cat.iconName);
+                const color = cat.colorCode || CAT_COLORS[i % CAT_COLORS.length];
+                return (
+                  <Link key={cat.id} href={`/events?categoryId=${cat.id}`} className="home-cat-chip">
+                    <span className="home-cat-chip__icon" style={{ background: color }}>
+                      {icon
+                        ? <Icon name={icon as Parameters<typeof Icon>[0]["name"]} size={15} />
+                        : <span style={{ fontSize: 11, fontWeight: 700 }}>{cat.name[0]}</span>}
+                    </span>
+                    {cat.name}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ══ ORGANIZER CTA — clean centered ══ */}
       <section className="home-org-cta">

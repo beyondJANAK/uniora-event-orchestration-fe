@@ -32,7 +32,11 @@ import type {
   PlatformOverviewRes, MonthlyRevenueRes, TopEventRes, CategoryBreakdownRes, BookingStatusBreakdownRes,
   AdminDashboardRes, OrganizerDashboardRes,
   ReportFilterReq, EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow,
+  TransferBookingReq, ValidateDiscountRes,
+  CreateDiscountCodeReq, DiscountCodeRes,
+  WaitlistEntryRes,
 } from "./types";
+import { generateUuid } from "@/lib/uuid";
 
 export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 const AUTH       = "/auth/api/v1";
@@ -124,7 +128,7 @@ async function doRefresh(): Promise<string> {
 function buildHeaders(auth: boolean): Record<string, string> {
   const h: Record<string, string> = {
     "Content-Type": "application/json",
-    "URN": crypto.randomUUID(),
+    "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
   };
   if (auth) {
@@ -180,7 +184,7 @@ async function staffApi<T>(path: string, opts: FetchOpts = {}): Promise<GlobalAp
   const { method = "GET", body, auth = true } = opts;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "URN": crypto.randomUUID(),
+    "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
   };
   if (auth) {
@@ -377,7 +381,7 @@ export const storageApi = {
     formData.append("type", type);
 
     const headers: Record<string, string> = {
-      URN: crypto.randomUUID(),
+      URN: generateUuid(),
       deviceId: "WEB_ADMIN_PORTAL",
     };
     const token = getAccessToken();
@@ -404,7 +408,7 @@ export const storageApi = {
     const token = getAccessToken();
     const res = await fetch(`${BASE_URL}${DOCUMENT}/get-file/${id}`, {
       headers: {
-        "URN": crypto.randomUUID(),
+        "URN": generateUuid(),
         "deviceId": "WEB_ADMIN_PORTAL",
         ...(token ? { "Authorization": `Bearer ${token}` } : {}),
       },
@@ -689,6 +693,10 @@ export const bookingApi = {
   getReceipt: (id: number) => api<ReceiptRes>(`${EVENT}/bookings/${id}/receipt`),
   cancel: (id: number, data?: CancelBookingReq) =>
     api<void>(`${EVENT}/bookings/${id}/cancel`, { method: "POST", body: { data: data ?? {} } }),
+  transfer: (id: number, data: TransferBookingReq) =>
+    api<void>(`${EVENT}/bookings/${id}/transfer`, { method: "POST", body: { data } }),
+  validatePromoCode: (code: string, eventId: number, subtotal: number) =>
+    api<ValidateDiscountRes>(`${EVENT}/discount-codes/validate?code=${encodeURIComponent(code)}&eventId=${eventId}&subtotal=${subtotal}`, { auth: false }),
 };
 
 // ════════════════════════════════════════
@@ -781,4 +789,39 @@ export const adminStaffApi = {
 export const dashboardApi = {
   getAdminDashboard: () => api<AdminDashboardRes>(`${EVENT}/admin/dashboard`),
   getOrganizerDashboard: () => api<OrganizerDashboardRes>(`${EVENT}/organizer/dashboard`),
+};
+
+// ════════════════════════════════════════
+//  Event Cloning
+// ════════════════════════════════════════
+
+export const eventCloneApi = {
+  clone: (id: number) => api<number>(`${EVENT}/events/my-events/${id}/clone`, { method: "POST" }),
+};
+
+// ════════════════════════════════════════
+//  Discount Codes (Organizer)
+// ════════════════════════════════════════
+
+export const discountCodeApi = {
+  create: (data: CreateDiscountCodeReq) =>
+    api<DiscountCodeRes>(`${EVENT}/discount-codes`, { method: "POST", body: { data } }),
+  listMyCodes: () => api<DiscountCodeRes[]>(`${EVENT}/discount-codes`),
+  validate: (code: string, eventId: number, subtotal: number) =>
+    api<ValidateDiscountRes>(`${EVENT}/discount-codes/validate?code=${encodeURIComponent(code)}&eventId=${eventId}&subtotal=${subtotal}`),
+  delete: (id: number) => api<void>(`${EVENT}/discount-codes/${id}`, { method: "DELETE" }),
+};
+
+// ════════════════════════════════════════
+//  Waitlist
+// ════════════════════════════════════════
+
+export const waitlistApi = {
+  join: (eventId: number) =>
+    api<WaitlistEntryRes>(`${EVENT}/events/${eventId}/waitlist`, { method: "POST" }),
+  leave: (eventId: number) =>
+    api<void>(`${EVENT}/events/${eventId}/waitlist`, { method: "DELETE" }),
+  getCount: (eventId: number) =>
+    api<number>(`${EVENT}/events/${eventId}/waitlist/count`, { auth: false }),
+  getMyEntries: () => api<WaitlistEntryRes[]>(`${EVENT}/waitlist/my`),
 };

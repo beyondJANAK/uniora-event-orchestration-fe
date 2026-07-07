@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { bookingApi } from "@/lib/api";
-import { downloadReceiptPdf } from "@/lib/receipt-pdf";
+import { buildQrPayload, downloadReceiptPdf } from "@/lib/receipt-pdf";
 import type { BookingRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
@@ -23,10 +24,12 @@ export default function BookingResultPage() {
   }, [bookingId]);
 
   async function handleDownload() {
+    if (!booking) return;
     setDownloading(true);
     try {
+      const qrDataUrl = await QRCode.toDataURL(buildQrPayload(booking), { width: 200, margin: 1, errorCorrectionLevel: "M" });
       const res = await bookingApi.getReceipt(bookingId);
-      await downloadReceiptPdf(res.data);
+      await downloadReceiptPdf(res.data, qrDataUrl);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to generate receipt", "error");
     } finally {

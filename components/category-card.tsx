@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { MasterDataRes } from "@/lib/types";
 import Icon from "./icon";
+import { resolveIconName } from "@/lib/icon-utils";
 
-const ICON_NAMES = ["tag", "star", "calendar", "ticket", "users", "image", "globe", "bar-chart"];
+const FALLBACK_ICONS = ["tag", "star", "calendar", "ticket", "users", "image", "globe", "bar-chart"];
+const FALLBACK_COLORS = ["#d97706","#0ea5e9","#10b981","#8b5cf6","#ef4444","#f59e0b","#06b6d4","#84cc16"];
 
 export default function CategoryCard({ category, index = 0 }: { category: MasterDataRes; index?: number }) {
-  const iconName = category.iconName || ICON_NAMES[index % ICON_NAMES.length];
-  const color = category.colorCode || "#d97706";
+  const iconName = resolveIconName(category.iconName) || FALLBACK_ICONS[index % FALLBACK_ICONS.length];
+  const color = category.colorCode || FALLBACK_COLORS[index % FALLBACK_COLORS.length];
 
   return (
     <Link href={`/events?categoryId=${category.id}`} className="category-card">
