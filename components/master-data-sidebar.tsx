@@ -12,16 +12,18 @@ const SUB_ITEMS = [
   { key: "currencies",       label: "Currencies",        icon: "dollar",  desc: "Supported currencies" },
 ];
 
-export default function MasterDataSidebar() {
+export default function MasterDataSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const active = searchParams.get("tab") ?? "eventTypes";
 
   return (
-    <aside className="sub-sidebar">
+    <aside className={`sub-sidebar${collapsed ? " sub-sidebar--collapsed" : ""}`}>
       <div className="sub-sidebar__header">
-        <Icon name="list" size={14} />
-        <span>Master Data</span>
+        {!collapsed && <><Icon name="list" size={14} /><span className="sub-sidebar__header-label">Master Data</span></>}
+        <button className="sub-sidebar__toggle" onClick={onToggle} title={collapsed ? "Expand panel" : "Collapse panel"}>
+          <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={14} />
+        </button>
       </div>
       <nav className="sub-sidebar__nav">
         <ul>
@@ -30,6 +32,7 @@ export default function MasterDataSidebar() {
               <button
                 className={`sub-sidebar__link ${active === item.key ? "sub-sidebar__link--active" : ""}`}
                 onClick={() => router.push(`/master-data?tab=${item.key}`)}
+                title={collapsed ? item.label : undefined}
               >
                 <span className="sub-sidebar__link-icon">
                   <Icon name={item.icon} size={15} />

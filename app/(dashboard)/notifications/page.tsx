@@ -145,7 +145,7 @@ function TemplatesTab() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Channels</th><th>Subject</th><th>Status</th><th>Updated</th><th style={{ width: 60 }}></th></tr>
+              <tr><th>Name</th><th>Channels</th><th>Subject</th><th style={{ width: 90 }}>Status</th><th>Updated</th><th style={{ width: 60 }}></th></tr>
             </thead>
             <tbody>
               {loading ? Array.from({ length: 5 }).map((_, i) => (
@@ -162,14 +162,16 @@ function TemplatesTab() {
                     </div>
                   </td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t.emailSubject || "—"}</td>
-                  <td><span className={t.active ? "badge badge--active" : "badge badge--inactive"}>{t.active ? "Active" : "Inactive"}</span></td>
+                  <td>
+                    <label className={`toggle-switch${t.active ? " toggle-switch--on" : ""}`} title={t.active ? "Disable template" : "Enable template"}>
+                      <input type="checkbox" checked={t.active} onChange={() => handleToggle(t)} />
+                      <span className="toggle-switch__track" />
+                    </label>
+                  </td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(t.modifiedDate)}</td>
                   <ActionsMenu alignUp={idx === templates.length - 1}>
                     <button className="actions-menu__item" onClick={() => setViewTemplate(t)}><Icon name="eye" size={15} /> View</button>
                     <button className="actions-menu__item" onClick={() => setEditTemplate(t)}><Icon name="edit" size={15} /> Edit</button>
-                    <button className="actions-menu__item" onClick={() => handleToggle(t)}>
-                      <Icon name={t.active ? "eye-off" : "check"} size={15} /> {t.active ? "Disable" : "Enable"}
-                    </button>
                     <div className="actions-menu__divider" />
                     <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteTemplate(t)}>
                       <Icon name="trash" size={15} /> Delete

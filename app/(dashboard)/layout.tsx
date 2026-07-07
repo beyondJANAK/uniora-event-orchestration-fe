@@ -15,6 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [subCollapsed, setSubCollapsed] = useState(false);
 
   const showMasterDataSidebar = pathname.startsWith("/master-data");
   const showReportSidebar = pathname.startsWith("/reports");
@@ -44,6 +45,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     "layout",
     collapsed ? "layout--collapsed" : "",
     showSubSidebar ? "layout--sub-sidebar" : "",
+    showSubSidebar && subCollapsed ? "layout--sub-sidebar-collapsed" : "",
   ].filter(Boolean).join(" ");
 
   return (
@@ -52,12 +54,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         onToggle={() => { setCollapsed(!collapsed); setMobileOpen(false); }} />
       {showMasterDataSidebar && (
         <Suspense>
-          <MasterDataSidebar />
+          <MasterDataSidebar collapsed={subCollapsed} onToggle={() => setSubCollapsed(c => !c)} />
         </Suspense>
       )}
       {showReportSidebar && (
         <Suspense>
-          <ReportSidebar />
+          <ReportSidebar collapsed={subCollapsed} onToggle={() => setSubCollapsed(c => !c)} />
         </Suspense>
       )}
       {mobileOpen && (

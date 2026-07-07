@@ -137,14 +137,20 @@ export default function UsersPage() {
                   <td style={{ fontSize: 13 }}>{u.email}</td>
                   <td><span className={typeBadge(u.userType)}>{u.userType?.replace(/_/g, " ")}</span></td>
                   <td style={{ fontSize: 13 }}>{u.role}</td>
-                  <td><span className={statusBadge(u.status)}>{u.status}</span></td>
+                  <td>
+                    {u.status === "DELETED" ? (
+                      <span className="badge badge--inactive">Deleted</span>
+                    ) : (
+                      <label className={`toggle-switch${u.status === "ACTIVE" ? " toggle-switch--on" : ""}`} title={u.status === "ACTIVE" ? "Deactivate" : "Activate"}>
+                        <input type="checkbox" checked={u.status === "ACTIVE"} onChange={() => handleToggleStatus(u)} />
+                        <span className="toggle-switch__track" />
+                      </label>
+                    )}
+                  </td>
                   <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(u.createdDate)}</td>
                   <ActionsMenu alignUp={idx === users.length - 1}>
                     <button className="actions-menu__item" onClick={() => setViewUser(u)}><Icon name="eye" size={15} /> View</button>
                     <button className="actions-menu__item" onClick={() => setRoleModal(u)}><Icon name="shield" size={15} /> Change Role</button>
-                    <button className="actions-menu__item" onClick={() => handleToggleStatus(u)}>
-                      <Icon name={u.status === "ACTIVE" ? "eye-off" : "check"} size={15} /> {u.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                    </button>
                     <button className="actions-menu__item" onClick={() => setResetPwModal(u)}><Icon name="lock" size={15} /> Reset Password</button>
                     <div className="actions-menu__divider" />
                     <button className="actions-menu__item actions-menu__item--danger" onClick={() => setDeleteModal(u)}><Icon name="trash" size={15} /> Delete</button>

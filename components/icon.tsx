@@ -1,6 +1,7 @@
-interface P { name: string; size?: number; className?: string }
+interface P { name: string; size?: number; className?: string; filled?: boolean }
 
 const d: Record<string, string> = {
+  grip: "M9 5h.01M15 5h.01M9 10h.01M15 10h.01M9 15h.01M15 15h.01",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   users: "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4-4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
   calendar: "M19 4H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zM16 2v4M8 2v4M3 10h18",
@@ -61,16 +62,31 @@ const d: Record<string, string> = {
   "arrow-right": "M5 12h14M12 5l7 7-7 7",
   "external-link": "M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3",
   "chevron-up": "M18 15l-6-6-6 6",
+  music: "M9 18V5l12-2v13M9 18a3 3 0 100-6 3 3 0 000 6zM21 16a3 3 0 100-6 3 3 0 000 6z",
+  wrench: "M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z",
+  laptop: "M20 16V7a2 2 0 00-2-2H6a2 2 0 00-2 2v9M2 16h20",
+  video: "M23 7l-7 5 7 5V7zM1 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H3a2 2 0 01-2-2V5z",
+  "graduation-cap": "M22 10v6M2 10l10-5 10 5-10 5zM6 12v5c3 3 9 3 12 0v-5",
+  briefcase: "M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zM16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2",
+  cpu: "M9 3h6M9 21h6M3 9v6M21 9v6M17 17h3a2 2 0 002-2V9a2 2 0 00-2-2h-3M7 7H4a2 2 0 00-2 2v6a2 2 0 002 2h3M9 9h6v6H9z",
+  activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+  heart: "M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z",
+  utensils: "M3 2v7c0 1.1.9 2 2 2h4v9a1 1 0 002 0V2M7 2v2M5 2v2M3 2v2M17 2v7l2-1 2 1V2M19 13v8a1 1 0 01-2 0V13",
+  palette: "M12 2a10 10 0 100 20c1.09 0 2-.57 2-1.5 0-.49-.23-.94-.61-1.26-.4-.33-.62-.81-.62-1.31 0-1 .87-1.93 2-1.93h2.39c2.78 0 5.04-2.35 5.04-5.24A8.37 8.37 0 0012 2zM6.5 12.5a1 1 0 100-2 1 1 0 000 2zM9.5 8a1 1 0 100-2 1 1 0 000 2zM14.5 8a1 1 0 100-2 1 1 0 000 2zM17.5 12.5a1 1 0 100-2 1 1 0 000 2z",
+  smile: "M12 22a10 10 0 100-20 10 10 0 000 20zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01",
+  mountain: "M8 3l4 8 5-5 5 15H2L8 3z",
+  store: "M3 9l1-6h16l1 6M3 9h18M3 9v12a1 1 0 001 1h5v-5h4v5h5a1 1 0 001-1V9",
+  handshake: "M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3",
 };
 
-export default function Icon({ name, size = 20, className = "" }: P) {
+export default function Icon({ name, size = 20, className = "", filled = false }: P) {
   const p = d[name];
   if (!p) return null;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"
       strokeLinejoin="round" className={className}>
-      <path d={p} />
+      <path d={p} fill={filled ? "currentColor" : "none"} />
     </svg>
   );
 }

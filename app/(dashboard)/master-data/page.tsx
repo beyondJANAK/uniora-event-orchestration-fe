@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense, type DragEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { adminMasterDataApi } from "@/lib/api";
 import type { MasterDataReq, MasterDataRes, CurrencyReq, CurrencyRes, PaginatedRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import IconPicker from "@/components/icon-picker";
+import { resolveIconName } from "@/lib/icon-utils";
 
 interface MasterDataGroup {
   save: (data: MasterDataReq) => Promise<{ data: number }>;
@@ -101,6 +103,88 @@ function MasterDataTab({ group, label, singularLabel, hasIcon, hasColor }: {
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
   }
 
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [liveItems, setLiveItems] = useState<MasterDataRes[] | null>(null);
+  const [hintId, setHintId] = useState<number | null>(null);
+  const dragRowHeightRef = useRef<number>(46);
+  const dragOverTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const dragStartItemsRef = useRef<MasterDataRes[]>([]);
+
+  const renderedItems = liveItems ?? items;
+
+  function onDragStart(e: DragEvent<HTMLTableRowElement>, item: MasterDataRes) {
+    const row = e.currentTarget;
+    const rowRect = row.getBoundingClientRect();
+    dragRowHeightRef.current = rowRect.height;
+    dragStartItemsRef.current = [...items];
+
+    // Build a styled ghost card that follows the cursor
+    const wrapper = document.createElement("table");
+    wrapper.className = "table";
+    wrapper.style.cssText = `position:fixed;top:-9999px;left:-9999px;width:${rowRect.width}px;border-collapse:collapse;border-radius:8px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.1);`;
+    const tbody = document.createElement("tbody");
+    const clone = row.cloneNode(true) as HTMLTableRowElement;
+    Array.from(row.cells).forEach((cell, i) => {
+      if (clone.cells[i]) clone.cells[i].style.width = `${cell.getBoundingClientRect().width}px`;
+    });
+    tbody.appendChild(clone);
+    wrapper.appendChild(tbody);
+    document.body.appendChild(wrapper);
+    e.dataTransfer.setDragImage(wrapper, e.clientX - rowRect.left, e.clientY - rowRect.top);
+    e.dataTransfer.effectAllowed = "move";
+    requestAnimationFrame(() => { if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper); });
+
+    setDragId(item.id);
+    setLiveItems([...items]);
+  }
+
+  function onDragOver(e: DragEvent<HTMLTableRowElement>, overId: number) {
+    e.preventDefault();
+    if (!dragId || dragId === overId) return;
+    clearTimeout(dragOverTimerRef.current);
+    dragOverTimerRef.current = setTimeout(() => {
+      setLiveItems((prev) => {
+        const current = prev ?? dragStartItemsRef.current;
+        const fromIdx = current.findIndex((i) => i.id === dragId);
+        const toIdx = current.findIndex((i) => i.id === overId);
+        if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return current;
+        const next = [...current];
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        return next;
+      });
+    }, 20);
+  }
+
+  function onDragEnd() {
+    clearTimeout(dragOverTimerRef.current);
+    setDragId(null);
+    setLiveItems(null);
+    setHintId(null);
+  }
+
+  async function onDrop(e: DragEvent<HTMLTableRowElement>) {
+    e.preventDefault();
+    if (!dragId || !liveItems) { onDragEnd(); return; }
+    const baseOrder = (page - 1) * pageSize + 1;
+    const withOrder = liveItems.map((item, i) => ({ ...item, displayOrder: baseOrder + i }));
+    setItems(withOrder);
+    setDragId(null);
+    setLiveItems(null);
+    setHintId(null);
+    try {
+      await Promise.all(withOrder.map((item) => group.save({
+        id: item.id, name: item.name, description: item.description || "",
+        iconName: item.iconName || "", colorCode: item.colorCode || "",
+        displayOrder: item.displayOrder,
+      })));
+      toast("Order saved", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to save order", "error");
+      fetchItems();
+    }
+  }
+
   const colCount = 4 + (hasIcon ? 1 : 0) + (hasColor ? 1 : 0);
 
   return (
@@ -126,9 +210,8 @@ function MasterDataTab({ group, label, singularLabel, hasIcon, hasColor }: {
               <th>Description</th>
               {hasIcon && <th>Icon</th>}
               {hasColor && <th>Color</th>}
-              <th style={{ width: 80 }}>Order</th>
-              <th style={{ width: 100 }}>Status</th>
-              <th style={{ width: 96 }}></th>
+              <th style={{ width: 70 }}>Status</th>
+              <th style={{ width: 52 }}></th>
             </tr>
           </thead>
           <tbody>
@@ -136,33 +219,84 @@ function MasterDataTab({ group, label, singularLabel, hasIcon, hasColor }: {
               <tr key={i}>{Array.from({ length: colCount }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 14, width: "70%", borderRadius: 4 }} /></td>))}</tr>
             )) : items.length === 0 ? (
               <tr><td colSpan={colCount}><div className="empty-state"><Icon name="list" size={36} className="empty-state__icon" /><p className="empty-state__text">No {label.toLowerCase()} found</p></div></td></tr>
-            ) : items.map((item) => (
-              <tr key={item.id}>
-                <td className="td--name">{item.name}</td>
-                <td className="td--secondary">{item.description || <span className="td--empty">—</span>}</td>
-                {hasIcon && <td className="td--secondary">{item.iconName || <span className="td--empty">—</span>}</td>}
-                {hasColor && (
-                  <td>
-                    {item.colorCode ? (
-                      <span className="color-swatch">
-                        <span className="color-swatch__dot" style={{ background: item.colorCode }} />
-                        <span className="td--secondary">{item.colorCode}</span>
-                      </span>
-                    ) : <span className="td--empty">—</span>}
+            ) : renderedItems.map((item) => {
+              const isDragging = item.id === dragId;
+              const showHint = hintId === item.id && !dragId;
+
+              if (isDragging) {
+                return (
+                  <tr key={item.id} className="tr--drag-placeholder"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={onDrop}
+                    onDragEnd={onDragEnd}
+                  >
+                    <td colSpan={colCount} style={{ height: dragRowHeightRef.current }} />
+                  </tr>
+                );
+              }
+
+              return (
+                <tr
+                  key={item.id}
+                  draggable
+                  onDragStart={(e) => onDragStart(e, item)}
+                  onDragOver={(e) => onDragOver(e, item.id)}
+                  onDrop={onDrop}
+                  onDragEnd={onDragEnd}
+                  onMouseEnter={() => setHintId(item.id)}
+                  onMouseLeave={() => setHintId(null)}
+                  className={showHint ? "tr--drag-hint" : ""}
+                  style={{ cursor: "grab" }}
+                >
+                  <td className="td--name" style={{ lineHeight: 1.3 }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+                      <span style={{ fontSize: 14, fontWeight: 500 }}>{item.name}</span>
+                      {showHint && <span className="drag-hint-text">↕ drag to reorder</span>}
+                    </div>
                   </td>
-                )}
-                <td className="td--secondary td--center">{item.displayOrder}</td>
-                <td><span className={`badge ${item.active ? "badge--active" : "badge--inactive"}`}>{item.active ? "Active" : "Inactive"}</span></td>
-                <td>
-                  <div className="td--actions">
+                  <td className="td--secondary">{item.description || <span className="td--empty">—</span>}</td>
+                  {hasIcon && (
+                    <td>
+                      {item.iconName
+                        ? <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ width: 28, height: 28, borderRadius: 6, background: "var(--accent-light)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", flexShrink: 0 }}>
+                              <Icon name={resolveIconName(item.iconName)} size={14} />
+                            </span>
+                            <span className="td--secondary" style={{ fontSize: 11 }}>{resolveIconName(item.iconName)}</span>
+                          </span>
+                        : <span className="td--empty">—</span>}
+                    </td>
+                  )}
+                  {hasColor && (
+                    <td>
+                      {item.colorCode ? (
+                        <span className="color-swatch">
+                          <span className="color-swatch__dot" style={{ background: item.colorCode }} />
+                          <span className="td--secondary">{item.colorCode}</span>
+                        </span>
+                      ) : <span className="td--empty">—</span>}
+                    </td>
+                  )}
+                  <td
+                    onMouseEnter={() => setHintId(null)}
+                    onMouseLeave={() => setHintId(item.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <label className={`toggle-switch${item.active ? " toggle-switch--on" : ""}`} title={item.active ? "Deactivate" : "Activate"} style={{ cursor: "pointer" }}>
+                      <input type="checkbox" checked={item.active} onChange={() => handleToggle(item)} />
+                      <span className="toggle-switch__track" />
+                    </label>
+                  </td>
+                  <td
+                    onMouseEnter={() => setHintId(null)}
+                    onMouseLeave={() => setHintId(item.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
-                    <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
-                      <Icon name={item.active ? "eye-off" : "check"} size={14} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -232,8 +366,11 @@ function MasterDataFormModal({ open, item, label, hasIcon, hasColor, onClose, sa
       <div className="form-group"><label>Description</label><textarea className="form-input" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={{ resize: "vertical" }} /></div>
       {hasIcon && (
         <div className="form-group">
-          <label>Icon Name <span style={{ color: "var(--text-tertiary)", fontWeight: 400 }}>(optional)</span></label>
-          <input className="form-input" placeholder="e.g. calendar, music" value={form.iconName} onChange={(e) => setForm({ ...form, iconName: e.target.value })} />
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            Icon
+            {form.iconName && <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--accent)", fontWeight: 400 }}><Icon name={form.iconName} size={13} />{form.iconName}</span>}
+          </label>
+          <IconPicker value={form.iconName || ""} onChange={(v) => setForm({ ...form, iconName: v })} />
         </div>
       )}
       {hasColor && (
@@ -316,29 +453,29 @@ function CurrencyTab() {
               <th>Name</th>
               <th style={{ width: 90 }}>Symbol</th>
               <th style={{ width: 100 }}>Default</th>
-              <th style={{ width: 100 }}>Status</th>
-              <th style={{ width: 96 }}></th>
+              <th style={{ width: 70 }}>Status</th>
+              <th style={{ width: 60 }}></th>
             </tr>
           </thead>
           <tbody>
             {loading ? Array.from({ length: 4 }).map((_, i) => (
-              <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 14, width: "70%", borderRadius: 4 }} /></td>))}</tr>
+              <tr key={i}>{Array.from({ length: 5 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 14, width: "70%", borderRadius: 4 }} /></td>))}</tr>
             )) : items.length === 0 ? (
-              <tr><td colSpan={6}><div className="empty-state"><Icon name="dollar" size={36} className="empty-state__icon" /><p className="empty-state__text">No currencies found</p></div></td></tr>
+              <tr><td colSpan={5}><div className="empty-state"><Icon name="dollar" size={36} className="empty-state__icon" /><p className="empty-state__text">No currencies found</p></div></td></tr>
             ) : items.map((item) => (
               <tr key={item.id}>
                 <td><span className="td--code">{item.code}</span></td>
                 <td className="td--name">{item.name}</td>
                 <td className="td--secondary">{item.symbol || <span className="td--empty">—</span>}</td>
                 <td>{item.default ? <span className="badge badge--customer">Default</span> : <span className="td--empty">—</span>}</td>
-                <td><span className={`badge ${item.active ? "badge--active" : "badge--inactive"}`}>{item.active ? "Active" : "Inactive"}</span></td>
                 <td>
-                  <div className="td--actions">
-                    <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
-                    <button className="btn btn--outline btn--sm" onClick={() => handleToggle(item)} title={item.active ? "Deactivate" : "Activate"}>
-                      <Icon name={item.active ? "eye-off" : "check"} size={14} />
-                    </button>
-                  </div>
+                  <label className={`toggle-switch${item.active ? " toggle-switch--on" : ""}`} title={item.active ? "Deactivate" : "Activate"}>
+                    <input type="checkbox" checked={item.active} onChange={() => handleToggle(item)} />
+                    <span className="toggle-switch__track" />
+                  </label>
+                </td>
+                <td>
+                  <button className="btn btn--outline btn--sm" onClick={() => setEditItem(item)} title="Edit"><Icon name="edit" size={14} /></button>
                 </td>
               </tr>
             ))}
