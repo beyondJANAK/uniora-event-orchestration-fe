@@ -240,10 +240,14 @@ export default function HomePage() {
       const t0 = performance.now();
       function tick(now: number) {
         const p = Math.min((now - t0) / dur, 1);
-        const ease = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        if (p >= 1) {
+          window.scrollTo(0, to);
+          animatingTo = null;
+          return;
+        }
+        const ease = 1 - Math.pow(2, -10 * p);
         window.scrollTo(0, from + (to - from) * ease);
-        if (p < 1) rafId = requestAnimationFrame(tick);
-        else animatingTo = null;
+        rafId = requestAnimationFrame(tick);
       }
       rafId = requestAnimationFrame(tick);
     }
@@ -251,29 +255,34 @@ export default function HomePage() {
     function onWheel(e: WheelEvent) {
       const target = getStatsTarget();
       const scrollY = window.scrollY;
-      const animating = animatingTo !== null;
-
-      // Past stats: normal scroll
-      if (!animating && scrollY > target + 30) return;
-
-      // In snap zone (hero ↔ stats): always block native scroll
-      if (scrollY <= target + 30) {
+      if (scrollY >= target - 1) return;
+      if (animatingTo !== null) {
         e.preventDefault();
-        if (e.deltaY > 2 && scrollY < target - 5) animateTo(target); // snap down
-        else if (e.deltaY < -2 && scrollY > 5) animateTo(0);          // snap up
+        return;
+      }
+      if (e.deltaY > 2) {
+        e.preventDefault();
+        animateTo(target);
+      } else if (e.deltaY < -2 && scrollY > 5) {
+        e.preventDefault();
+        animateTo(0);
       }
     }
 
     function onTouchStart(e: TouchEvent) { touchStartY = e.touches[0].clientY; }
+
     function onTouchMove(e: TouchEvent) {
       const target = getStatsTarget();
       const scrollY = window.scrollY;
-      if (scrollY <= target + 30) e.preventDefault();
+      if (scrollY >= target - 1) return; // past the zone, don't intercept
+      if (animatingTo !== null) e.preventDefault();
+      // Otherwise let native touch scroll happen; onTouchEnd decides the snap.
     }
+
     function onTouchEnd(e: TouchEvent) {
       const target = getStatsTarget();
       const scrollY = window.scrollY;
-      if (scrollY > target + 30) return;
+      if (scrollY >= target - 1) return;
       const dy = touchStartY - e.changedTouches[0].clientY;
       if (Math.abs(dy) < 25) return;
       if (dy > 25 && scrollY < target - 5) animateTo(target);

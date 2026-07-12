@@ -1328,3 +1328,37 @@ export interface WaitlistEntryRes {
   notifiedAt: string | null;
   createdDate: string;
 }
+
+// ── Audit Logs ──
+
+export type AuditAction = "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
+
+export interface AuditLogRes {
+  id: string;
+  tableName: string;
+  referenceId: string;
+  relId: string | null;
+  action: AuditAction;
+  actionBy: string | null;
+  actionDate: string;
+  txid: number | null;
+  applicationName: string | null;
+  ipAddress: string | null;
+  rowData: Record<string, unknown> | null;
+  changedFields: Record<string, unknown> | null;
+  newData: Record<string, unknown> | null;
+}
+
+export interface AuditLogFilterReq {
+  searchValue?: string;
+  action?: AuditAction | null;
+  page?: number;
+  size?: number;
+}
+
+export interface AuditLogHistoryFilterReq {
+  tableName: string;
+  referenceId: string;
+  page?: number;
+  size?: number;
+}
