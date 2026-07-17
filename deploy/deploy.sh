@@ -8,12 +8,12 @@
 #  Requires the backend stack to be running first — it creates the shared
 #  docker network "uniora-network" that this stack joins.
 #
-#  Usage:  deploy/deploy.sh            # deploys origin/main
+#  Usage:  deploy/deploy.sh            # deploys origin/staging
 #          DEPLOY_BRANCH=dev deploy/deploy.sh
 # ════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
-BRANCH="${DEPLOY_BRANCH:-main}"
+BRANCH="${DEPLOY_BRANCH:-staging}"
 FRONTEND_DIR="${UNIORA_FRONTEND_DIR:-/opt/uniora/uniora-event-orchestration-fe}"
 
 log() { echo "[frontend-deploy $(date +%H:%M:%S)] $*"; }
