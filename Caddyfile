@@ -1,0 +1,11 @@
+# DOMAIN comes from the caddy service environment (docker-compose.yml).
+# - DOMAIN=uniora.example.com → automatic Let's Encrypt HTTPS
+# - DOMAIN=:80 (default)      → plain HTTP, useful before DNS is set up
+{$DOMAIN} {
+	# Everything goes to the Next.js frontend; it proxies /backend/* to the
+	# gateway server-side (next.config.ts rewrites), so the gateway never
+	# needs to be exposed publicly and there are no CORS issues.
+	reverse_proxy frontend:3000
+
+	encode gzip
+}
