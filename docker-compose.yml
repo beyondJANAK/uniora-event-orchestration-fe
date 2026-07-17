@@ -1,0 +1,45 @@
+services:
+  # ─── Next.js Frontend ─────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: uniora-frontend
+    restart: unless-stopped
+    environment:
+      # Server-side rewrite target: /backend/* → API gateway (backend stack)
+      GATEWAY_URL: http://gateway:8080
+    networks:
+      - uniora-network
+
+  # ─── Caddy Reverse Proxy (public entry point, automatic HTTPS) ────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: uniora-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Set DOMAIN=yourdomain.com in this repo's .env for automatic HTTPS.
+      # Default :80 serves plain HTTP on the VM's public IP.
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    networks:
+      - uniora-network
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+# Created by the backend stack (uniora-event-orchestration/docker-compose.yml).
+# Start the backend first so this network exists.
+networks:
+  uniora-network:
+    external: true
+    name: uniora-network

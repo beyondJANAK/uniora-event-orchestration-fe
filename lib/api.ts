@@ -35,6 +35,7 @@ import type {
   TransferBookingReq, ValidateDiscountRes,
   CreateDiscountCodeReq, DiscountCodeRes,
   WaitlistEntryRes,
+  AuditLogFilterReq, AuditLogHistoryFilterReq, AuditLogRes,
 } from "./types";
 import { generateUuid } from "@/lib/uuid";
 
@@ -824,4 +825,21 @@ export const waitlistApi = {
   getCount: (eventId: number) =>
     api<number>(`${EVENT}/events/${eventId}/waitlist/count`, { auth: false }),
   getMyEntries: () => api<WaitlistEntryRes[]>(`${EVENT}/waitlist/my`),
+};
+
+// ════════════════════════════════════════
+//  Audit Logs (Admin only)
+// ════════════════════════════════════════
+
+export const auditLogApi = {
+  list: (filter: AuditLogFilterReq = {}) =>
+    api<PaginatedRes<AuditLogRes>>(`${ADMIN}/audit-logs/page`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue ?? "", action: filter.action ?? null, page: filter.page ?? 1, size: filter.size ?? 20 } },
+    }),
+  history: (filter: AuditLogHistoryFilterReq) =>
+    api<PaginatedRes<AuditLogRes>>(`${ADMIN}/audit-logs/history`, {
+      method: "POST",
+      body: { data: { tableName: filter.tableName, referenceId: filter.referenceId, page: filter.page ?? 1, size: filter.size ?? 15 } },
+    }),
 };

@@ -306,12 +306,19 @@ tr.tr--drag-hint td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 /* ─── Modal ─── */
 .modal-overlay{position:fixed;inset:0;background:rgba(26,24,21,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:100;padding:24px;animation:fade-in .15s var(--ease)}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
-.modal{width:100%;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);animation:modal-in .18s var(--ease)}
+.modal{width:100%;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);animation:modal-in .18s var(--ease);max-height:calc(100vh - 48px);display:flex;flex-direction:column}
 @keyframes modal-in{from{opacity:0;transform:scale(.97) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
-.modal__header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0}
+.modal__header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 0;flex-shrink:0}
 .modal__title{font-size:17px;font-weight:600}
 .modal__close{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);color:var(--text-tertiary);transition:all .1s}.modal__close:hover{background:var(--surface-active);color:var(--text)}
-.modal__body{padding:20px 24px 24px}
+.modal__body{padding:20px 24px 24px;overflow-y:auto;flex:1 1 auto}
+
+/* ─── Right Drawer ─── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(26,24,21,.4);backdrop-filter:blur(2px);z-index:200;animation:fade-in .15s var(--ease)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100vw);background:var(--surface);box-shadow:-4px 0 32px rgba(0,0,0,.15);z-index:201;display:flex;flex-direction:column;animation:drawer-in .2s var(--ease)}
+@keyframes drawer-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.drawer__header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border);flex-shrink:0}
+.drawer__body{flex:1 1 auto;overflow-y:auto;padding:20px 24px 32px}
 
 /* ─── Toast ─── */
 .toast-container{position:fixed;top:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none}

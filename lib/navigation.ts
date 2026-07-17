@@ -48,8 +48,9 @@ export const navigation: NavSection[] = [
   {
     label: "System",
     items: [
-      { label: "Notifications", href: "/notifications", icon: "bell",     roles: ["SUPER_ADMIN"] },
-      { label: "Settings",      href: "/settings",      icon: "settings", roles: ["SUPER_ADMIN", "EVENT_ORGANIZER"] },
+      { label: "Notifications", href: "/notifications",    icon: "bell",     roles: ["SUPER_ADMIN"] },
+      { label: "Audit Logs",    href: "/admin/audit-logs", icon: "list",     roles: ["SUPER_ADMIN"] },
+      { label: "Settings",      href: "/settings",          icon: "settings", roles: ["SUPER_ADMIN", "EVENT_ORGANIZER"] },
     ],
   },
 ];
