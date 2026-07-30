@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { publicEventApi, publicFileUrl, feedbackApi, waitlistApi } from "@/lib/api";
+import { publicEventApi, feedbackApi, waitlistApi } from "@/lib/api";
 import type { PublicEventDetailRes, EventScheduleRes, FeedbackRes, FeedbackSummaryRes, WaitlistEntryRes } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import Icon from "@/components/icon";
+import RemoteImage from "@/components/remote-image";
 
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -145,7 +146,7 @@ export default function EventDetailPage() {
       </div>
       <div className="event-hero">
         {event.coverImageId && (
-          <img src={publicFileUrl(event.coverImageId)} alt={event.title} className="event-hero__cover" />
+          <RemoteImage fileId={event.coverImageId} alt={event.title} className="event-hero__cover" />
         )}
         <div className="event-hero__body">
           <h1 className="event-hero__title">{event.title}</h1>
@@ -216,7 +217,7 @@ export default function EventDetailPage() {
               <h2>Venue</h2>
               <div className="venue-card">
                 {event.venue.coverImageId && (
-                  <img src={publicFileUrl(event.venue.coverImageId)} alt={event.venue.name} className="venue-card__image" />
+                  <RemoteImage fileId={event.venue.coverImageId} alt={event.venue.name} className="venue-card__image" />
                 )}
                 <div style={{ fontWeight: 600 }}>{event.venue.name}</div>
                 <div style={{ color: "var(--text-secondary)", fontSize: 14 }}>
@@ -243,7 +244,7 @@ export default function EventDetailPage() {
               <div className="gallery-grid">
                 {activeImages.map((img) => (
                   <div key={img.id} className="gallery-grid__item" onClick={() => setLightboxImage(img.storedObjectId)}>
-                    <img src={publicFileUrl(img.storedObjectId)} alt={img.caption || event.title} />
+                    <RemoteImage fileId={img.storedObjectId} alt={img.caption || event.title} />
                   </div>
                 ))}
               </div>
@@ -361,7 +362,7 @@ export default function EventDetailPage() {
       {lightboxImage != null && (
         <div className="lightbox" onClick={() => setLightboxImage(null)}>
           <button className="lightbox__close" onClick={() => setLightboxImage(null)}><Icon name="x" size={20} /></button>
-          <img src={publicFileUrl(lightboxImage)} alt="" onClick={(e) => e.stopPropagation()} />
+          <RemoteImage fileId={lightboxImage} alt="" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
     </div>

@@ -487,10 +487,6 @@ export const adminMasterDataApi = {
 //  Public event discovery (no auth — whitelisted on the gateway)
 // ════════════════════════════════════════
 
-export function publicFileUrl(id: number): string {
-  return `${BASE_URL}${DOCUMENT}/get-file/${id}`;
-}
-
 export const publicEventApi = {
   search: (req: EventSearchReq = {}) =>
     api<PaginatedRes<PublicEventListRes>>(`${EVENT}/events/search`, {

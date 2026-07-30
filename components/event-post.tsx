@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { publicFileUrl } from "@/lib/api";
 import type { PublicEventListRes } from "@/lib/types";
+import RemoteImage from "./remote-image";
 import Icon from "./icon";
 
 function fmtDate(d: string) {
@@ -74,8 +74,8 @@ export default function EventPost({ event, index = 0 }: { event: PublicEventList
       <Link href={`/events/${event.id}`} className="event-post__cover-link">
         <div className="event-post__cover">
           {event.coverImageId ? (
-            <img
-              src={publicFileUrl(event.coverImageId)}
+            <RemoteImage
+              fileId={event.coverImageId}
               alt={event.title}
               className="event-post__cover-img"
               loading="lazy"

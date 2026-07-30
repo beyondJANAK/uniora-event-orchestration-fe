@@ -3,9 +3,10 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { publicEventApi, masterDataApi, publicFileUrl } from "@/lib/api";
+import { publicEventApi, masterDataApi } from "@/lib/api";
 import type { PublicEventListRes, MasterDataRes } from "@/lib/types";
 import Icon from "@/components/icon";
+import RemoteImage from "@/components/remote-image";
 import { resolveIconName } from "@/lib/icon-utils";
 
 /* ─── Animated counter ─── */
@@ -108,7 +109,7 @@ function FeaturedCarousel({ events, loading }: { events: PublicEventListRes[]; l
                   <Link href={`/events/${event.id}`} className="fc__card">
                     <div className="fc__card-img">
                       {event.coverImageId
-                        ? <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
+                        ? <RemoteImage fileId={event.coverImageId} alt={event.title} loading="lazy" />
                         : <div className="fc__card-fallback"><Icon name="image" size={28} /></div>}
                     </div>
                     <div className="fc__card-body">
@@ -125,7 +126,7 @@ function FeaturedCarousel({ events, loading }: { events: PublicEventListRes[]; l
                   <div className="fc__card fc__card--dim">
                     <div className="fc__card-img">
                       {event.coverImageId
-                        ? <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
+                        ? <RemoteImage fileId={event.coverImageId} alt={event.title} loading="lazy" />
                         : <div className="fc__card-fallback"><Icon name="image" size={28} /></div>}
                     </div>
                     <div className="fc__card-body"><h3 className="fc__title">{event.title}</h3></div>
@@ -179,7 +180,7 @@ function UpcomingList({ events, loading }: { events: PublicEventListRes[]; loadi
           <Link key={e.id} href={`/events/${e.id}`} className="up-item">
             <div className="up-item__img">
               {e.coverImageId
-                ? <img src={publicFileUrl(e.coverImageId)} alt={e.title} loading="lazy" />
+                ? <RemoteImage fileId={e.coverImageId} alt={e.title} loading="lazy" />
                 : <div className="up-item__img-fb"><Icon name="calendar" size={13} /></div>}
             </div>
             <div className="up-item__info">
