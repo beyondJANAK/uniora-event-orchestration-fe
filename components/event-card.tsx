@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { PublicEventListRes } from "@/lib/types";
-import { publicFileUrl } from "@/lib/api";
+import RemoteImage from "./remote-image";
 import Icon from "./icon";
 
 function formatDate(d: string) {
@@ -12,7 +12,7 @@ export default function EventCard({ event }: { event: PublicEventListRes }) {
     <Link href={`/events/${event.id}`} className="event-card">
       <div className="event-card__image-wrap">
         {event.coverImageId ? (
-          <img src={publicFileUrl(event.coverImageId)} alt={event.title} className="event-card__image" />
+          <RemoteImage fileId={event.coverImageId} alt={event.title} className="event-card__image" />
         ) : (
           <div className="event-card__image-fallback"><Icon name="image" size={32} /></div>
         )}

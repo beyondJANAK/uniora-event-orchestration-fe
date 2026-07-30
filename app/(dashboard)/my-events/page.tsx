@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { eventApi, publicFileUrl } from "@/lib/api";
+import { eventApi } from "@/lib/api";
 import type { EventListRes, PaginatedRes, CancelEventReq } from "@/lib/types";
 import { EVENT_STATUSES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import RemoteImage from "@/components/remote-image";
 import Drawer from "@/components/drawer";
 import ActionsMenu from "@/components/actions-menu";
 import ChatTab from "./[id]/chat-tab";
@@ -145,7 +146,7 @@ export default function MyEventsPage() {
             <div key={e.id} className="event-card">
               <div className="event-card__image-wrap" style={{ cursor: "pointer" }} onClick={() => router.push(`/my-events/${e.id}`)}>
                 {e.coverImageId ? (
-                  <img src={publicFileUrl(e.coverImageId)} alt={e.title} className="event-card__image" />
+                  <RemoteImage fileId={e.coverImageId} alt={e.title} className="event-card__image" />
                 ) : (
                   <div className="event-card__image-fallback"><Icon name="image" size={32} /></div>
                 )}

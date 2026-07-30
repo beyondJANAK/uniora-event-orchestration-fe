@@ -3,9 +3,10 @@
 import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { publicEventApi, masterDataApi, publicFileUrl } from "@/lib/api";
+import { publicEventApi, masterDataApi } from "@/lib/api";
 import type { PublicEventListRes, MasterDataRes, EventSearchReq } from "@/lib/types";
 import EventPost from "@/components/event-post";
+import RemoteImage from "@/components/remote-image";
 import Icon from "@/components/icon";
 import IconSelect from "@/components/icon-select";
 
@@ -342,7 +343,7 @@ function SidebarEventItem({ event }: { event: PublicEventListRes }) {
     <Link href={`/events/${event.id}`} className="sidebar-event">
       <div className="sidebar-event__img">
         {event.coverImageId ? (
-          <img src={publicFileUrl(event.coverImageId)} alt={event.title} loading="lazy" />
+          <RemoteImage fileId={event.coverImageId} alt={event.title} loading="lazy" />
         ) : (
           <div className="sidebar-event__img-fallback"><Icon name="image" size={16} /></div>
         )}
