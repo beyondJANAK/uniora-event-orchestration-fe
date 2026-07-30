@@ -24,20 +24,22 @@ function participantKey(p: { type: string; refId: number | null }) {
 }
 
 // STUN alone gets most connections through; TURN (see NEXT_PUBLIC_TURN_URL) is what makes it
-// reliable off a single LAN - restrictive NATs (campus wifi, mobile carriers) need it. Several
-// Google STUN hosts are listed for redundancy - they're free/keyless, no reason to rely on one.
+// reliable off a single LAN - restrictive NATs (campus wifi, mobile carriers) need it. A couple
+// of Google STUN hosts are listed for redundancy, not five+ - browsers (Firefox especially) warn
+// that too many ICE servers slows down candidate discovery instead of helping it.
 function iceServers(): RTCIceServer[] {
   const servers: RTCIceServer[] = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:stun3.l.google.com:19302" },
-    { urls: "stun:stun4.l.google.com:19302" },
   ];
   const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
   if (turnUrl) {
+    // RTCPeerConnection throws synchronously (killing every future call to this function, so
+    // no peer connection can ever be created) if the url has no scheme - easy to get wrong when
+    // pasting a bare "host:port" value into an env var. Default to turn: if one's missing.
+    const normalizedUrl = /^turns?:/.test(turnUrl) ? turnUrl : `turn:${turnUrl}`;
     servers.push({
-      urls: turnUrl,
+      urls: normalizedUrl,
       username: process.env.NEXT_PUBLIC_TURN_USERNAME,
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
     });
