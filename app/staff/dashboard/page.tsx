@@ -86,6 +86,9 @@ export default function StaffDashboardPage() {
                   </div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                     <span className="badge badge--active">{a.status}</span>
+                    <button className="btn btn--outline btn--sm" onClick={() => router.push(`/staff/chat?eventId=${a.eventId}&eventTitle=${encodeURIComponent(a.eventTitle ?? "")}`)}>
+                      <Icon name="message-circle" size={14} /> Team Chat
+                    </button>
                     {a.canScanTickets && (
                       <button className="btn btn--primary btn--sm" onClick={() => router.push(`/staff/scan?eventId=${a.eventId}&eventTitle=${encodeURIComponent(a.eventTitle ?? "")}`)}>
                         <Icon name="search" size={14} /> Scan Tickets

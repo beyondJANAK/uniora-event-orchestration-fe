@@ -1362,3 +1362,34 @@ export interface AuditLogHistoryFilterReq {
   page?: number;
   size?: number;
 }
+
+// ── Event Chat Room ──
+
+export type ChatSenderType = "ORGANIZER" | "STAFF" | "SYSTEM";
+
+export interface ChatMessageRes {
+  id: number;
+  eventId: number;
+  senderType: ChatSenderType;
+  senderRefId: number | null;
+  senderName: string;
+  content: string;
+  createdDate: string;
+}
+
+export interface ChatHistoryReq {
+  beforeMessageId?: number | null;
+  size?: number;
+}
+
+export interface ChatUnreadRes {
+  eventId: number;
+  unreadCount: number;
+}
+
+// Voice channel (WebRTC signaling over the same WebSocket as chat - see lib/use-event-room.ts).
+export interface CallParticipantRes {
+  type: ChatSenderType;
+  refId: number | null;
+  name: string;
+}

@@ -36,6 +36,7 @@ import type {
   CreateDiscountCodeReq, DiscountCodeRes,
   WaitlistEntryRes,
   AuditLogFilterReq, AuditLogHistoryFilterReq, AuditLogRes,
+  ChatMessageRes, ChatHistoryReq, ChatUnreadRes,
 } from "./types";
 import { generateUuid } from "@/lib/uuid";
 
@@ -131,6 +132,12 @@ function buildHeaders(auth: boolean): Record<string, string> {
     "Content-Type": "application/json",
     "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
+    // Skips ngrok free-tier's HTML interstitial warning page when BASE_URL points at an
+    // ngrok tunnel (local backend exposed for a Vercel preview deploy) - without this header
+    // ngrok returns its own HTML page instead of proxying to the real backend, which then
+    // fails as a bogus CORS error since that page has no Access-Control-Allow-Origin header.
+    // Harmless no-op against a real gateway.
+    "ngrok-skip-browser-warning": "true",
   };
   if (auth) {
     const tk = getAccessToken();
@@ -187,6 +194,7 @@ async function staffApi<T>(path: string, opts: FetchOpts = {}): Promise<GlobalAp
     "Content-Type": "application/json",
     "URN": generateUuid(),
     "deviceId": "WEB_ADMIN_PORTAL",
+    "ngrok-skip-browser-warning": "true",
   };
   if (auth) {
     const tk = getStaffToken();
@@ -384,6 +392,7 @@ export const storageApi = {
     const headers: Record<string, string> = {
       URN: generateUuid(),
       deviceId: "WEB_ADMIN_PORTAL",
+      "ngrok-skip-browser-warning": "true",
     };
     const token = getAccessToken();
     if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -411,6 +420,7 @@ export const storageApi = {
       headers: {
         "URN": generateUuid(),
         "deviceId": "WEB_ADMIN_PORTAL",
+        "ngrok-skip-browser-warning": "true",
         ...(token ? { "Authorization": `Bearer ${token}` } : {}),
       },
     });
@@ -843,3 +853,48 @@ export const auditLogApi = {
       body: { data: { tableName: filter.tableName, referenceId: filter.referenceId, page: filter.page ?? 1, size: filter.size ?? 15 } },
     }),
 };
+
+// ════════════════════════════════════════
+//  Event Chat Room
+// ════════════════════════════════════════
+//
+// Sending/receiving messages happens over the WebSocket at /event/ws/rooms/{eventId} (see
+// chatWsUrl below) - these calls only issue the one-time connection ticket and serve
+// history/unread-count/read-marker. Organizer and staff each have their own auth realm, so
+// every method comes in an organizer (normal JWT, `api`) and staff (OTP session, `staffApi`)
+// variant, mirroring volunteerTaskApi.
+
+export const chatApi = {
+  getOrganizerTicket: (eventId: number) =>
+    api<string>(`${EVENT}/events/${eventId}/room/ws-ticket`, { method: "POST" }),
+  getHistory: (eventId: number, data: ChatHistoryReq = {}) =>
+    api<ChatMessageRes[]>(`${EVENT}/events/${eventId}/room/messages`, { method: "POST", body: { data } }),
+  getUnreadCount: (eventId: number) =>
+    api<ChatUnreadRes>(`${EVENT}/events/${eventId}/room/unread-count`),
+  markRead: (eventId: number) =>
+    api<null>(`${EVENT}/events/${eventId}/room/read`, { method: "POST" }),
+
+  getStaffTicket: (eventId: number) =>
+    staffApi<string>(`${EVENT}/staff/events/${eventId}/room/ws-ticket`, { method: "POST" }),
+  getStaffHistory: (eventId: number, data: ChatHistoryReq = {}) =>
+    staffApi<ChatMessageRes[]>(`${EVENT}/staff/events/${eventId}/room/messages`, { method: "POST", body: { data } }),
+  getStaffUnreadCount: (eventId: number) =>
+    staffApi<ChatUnreadRes>(`${EVENT}/staff/events/${eventId}/room/unread-count`),
+  markStaffRead: (eventId: number) =>
+    staffApi<null>(`${EVENT}/staff/events/${eventId}/room/read`, { method: "POST" }),
+};
+
+// Builds the chat WebSocket URL. When BASE_URL is absolute (local dev, pointing straight at
+// the gateway) it's derived directly. In production BASE_URL is the relative "/backend" Next.js
+// rewrite prefix, which does NOT reliably proxy WebSocket upgrades - so in that case this
+// connects to the current page's own origin at /event/ws/..., which Caddy forwards straight to
+// the gateway (see deploy/Caddyfile's dedicated `handle /event/ws/*` block).
+export function chatWsUrl(eventId: number, ticket: string): string {
+  const query = `?ticket=${encodeURIComponent(ticket)}`;
+  if (/^https?:\/\//.test(BASE_URL)) {
+    return `${BASE_URL.replace(/^http/, "ws")}/event/ws/rooms/${eventId}${query}`;
+  }
+  const proto = typeof window !== "undefined" && window.location.protocol === "https:" ? "wss" : "ws";
+  const host = typeof window !== "undefined" ? window.location.host : "";
+  return `${proto}://${host}/event/ws/rooms/${eventId}${query}`;
+}
