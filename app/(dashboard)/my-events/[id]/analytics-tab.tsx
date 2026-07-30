@@ -17,9 +17,9 @@ function SalesTrendChart({ data }: { data: SalesTrendPointRes[] }) {
   }
 
   const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
-  const BAR_W = 28;
-  const GAP = 8;
-  const H = 120;
+  const BAR_W = 22;
+  const GAP = 6;
+  const H = 80;
   const totalW = data.length * (BAR_W + GAP);
 
   return (
@@ -79,41 +79,41 @@ export default function AnalyticsTab({ eventId }: { eventId: number }) {
 
   return (
     <div>
-      <div className="stats-grid">
-        <div className="stat-card">
+      <div className="stats-grid stats-grid--compact">
+        <div className="stat-card stat-card--compact">
           <div className="stat-card__label">Total Capacity</div>
           <div className="stat-card__value">{summary.totalCapacity}</div>
         </div>
-        <div className="stat-card">
+        <div className="stat-card stat-card--compact">
           <div className="stat-card__label">Tickets Booked</div>
           <div className="stat-card__value">{summary.totalBooked}</div>
         </div>
-        <div className="stat-card">
+        <div className="stat-card stat-card--compact">
           <div className="stat-card__label">Checked In</div>
           <div className="stat-card__value">{summary.totalCheckedIn}</div>
-          <div className="stat-card__sub">{checkin ? `${(checkin.checkinRate * 100).toFixed(0)}% check-in rate` : ""}</div>
+          <div className="stat-card__sub">{checkin ? `${(checkin.checkinRate * 100).toFixed(0)}% rate` : ""}</div>
         </div>
-        <div className="stat-card">
-          <div className="stat-card__label">Total Revenue</div>
+        <div className="stat-card stat-card--compact">
+          <div className="stat-card__label">Revenue</div>
           <div className="stat-card__value">{summary.totalRevenue.toFixed(2)}</div>
         </div>
-        <div className="stat-card">
-          <div className="stat-card__label">Staff Assigned</div>
+        <div className="stat-card stat-card--compact">
+          <div className="stat-card__label">Staff</div>
           <div className="stat-card__value">{summary.staffCount}</div>
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 20 }}>
-        <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Daily Sales Trend</h3></div>
-        <div className="card__body">
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="card__header" style={{ padding: "10px 14px" }}><h3 style={{ fontSize: 13, fontWeight: 600 }}>Daily Sales Trend</h3></div>
+        <div className="card__body" style={{ padding: 14 }}>
           <SalesTrendChart data={trend} />
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 20 }}>
-        <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Ticket Breakdown</h3></div>
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="card__header" style={{ padding: "10px 14px" }}><h3 style={{ fontSize: 13, fontWeight: 600 }}>Ticket Breakdown</h3></div>
         <div className="table-wrap">
-          <table className="table">
+          <table className="table" style={{ fontSize: 12.5 }}>
             <thead><tr><th>Ticket Type</th><th>Category</th><th>Price</th><th>Sold</th><th>Total</th><th>Revenue</th></tr></thead>
             <tbody>
               {summary.ticketBreakdown.length === 0 ? (
@@ -121,11 +121,11 @@ export default function AnalyticsTab({ eventId }: { eventId: number }) {
               ) : summary.ticketBreakdown.map((t, i) => (
                 <tr key={i}>
                   <td style={{ fontWeight: 500 }}>{t.ticketTypeName}</td>
-                  <td style={{ fontSize: 13 }}>{t.category || "—"}</td>
-                  <td style={{ fontSize: 13 }}>{t.price === 0 ? "Free" : t.price.toFixed(2)}</td>
-                  <td style={{ fontSize: 13 }}>{t.sold}</td>
-                  <td style={{ fontSize: 13 }}>{t.total}</td>
-                  <td style={{ fontSize: 13 }}>{t.revenue.toFixed(2)}</td>
+                  <td>{t.category || "—"}</td>
+                  <td>{t.price === 0 ? "Free" : t.price.toFixed(2)}</td>
+                  <td>{t.sold}</td>
+                  <td>{t.total}</td>
+                  <td>{t.revenue.toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>
@@ -134,10 +134,10 @@ export default function AnalyticsTab({ eventId }: { eventId: number }) {
       </div>
 
       {checkin && checkin.byTicketType.length > 0 && (
-        <div className="card" style={{ marginTop: 20 }}>
-          <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Check-in by Ticket Type</h3></div>
+        <div className="card" style={{ marginTop: 14 }}>
+          <div className="card__header" style={{ padding: "10px 14px" }}><h3 style={{ fontSize: 13, fontWeight: 600 }}>Check-in by Ticket Type</h3></div>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table" style={{ fontSize: 12.5 }}>
               <thead><tr><th>Ticket Type</th><th>Checked In</th><th>Total</th></tr></thead>
               <tbody>
                 {checkin.byTicketType.map((t, i) => (

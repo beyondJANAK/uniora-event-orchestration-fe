@@ -2,7 +2,15 @@
 # - DOMAIN=uniora.example.com → automatic Let's Encrypt HTTPS
 # - DOMAIN=:80 (default)      → plain HTTP, useful before DNS is set up
 {$DOMAIN} {
-	# Everything goes to the Next.js frontend; it proxies /backend/* to the
+	# Event chat room WebSocket - bypasses the frontend entirely. Next.js rewrites (used for
+	# /backend/* below) don't reliably proxy WebSocket upgrades in production, so the browser
+	# connects here directly (see lib/use-event-chat.ts / chatWsUrl in the frontend repo).
+	# gateway is reachable because both stacks share the uniora-network docker network.
+	handle /event/ws/* {
+		reverse_proxy gateway:8080
+	}
+
+	# Everything else goes to the Next.js frontend; it proxies /backend/* to the
 	# gateway server-side (next.config.ts rewrites), so the gateway never
 	# needs to be exposed publicly and there are no CORS issues.
 	reverse_proxy frontend:3000

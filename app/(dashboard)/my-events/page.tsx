@@ -2,13 +2,28 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { eventApi } from "@/lib/api";
+import { eventApi, publicFileUrl } from "@/lib/api";
 import type { EventListRes, PaginatedRes, CancelEventReq } from "@/lib/types";
 import { EVENT_STATUSES } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
 import Modal from "@/components/modal";
+import Drawer from "@/components/drawer";
 import ActionsMenu from "@/components/actions-menu";
+import ChatTab from "./[id]/chat-tab";
+import TasksTab from "./[id]/tasks-tab";
+import AnalyticsTab from "./[id]/analytics-tab";
+
+// Opens straight into a specific tool for this event in the right drawer below - lets an
+// organizer jump into Chat/Tasks/Analytics for one event without leaving the list, and without
+// first landing on that event's own Overview page.
+const QUICK_ACTIONS = [
+  { tool: "chat", label: "Chat", icon: "message-circle" },
+  { tool: "tasks", label: "Tasks", icon: "check" },
+  { tool: "analytics", label: "Analytics", icon: "bar-chart" },
+] as const;
+
+type QuickActionTool = typeof QUICK_ACTIONS[number]["tool"];
 
 const STATUS_TABS: Array<{ label: string; value: string | null }> = [
   { label: "All", value: null },
@@ -37,12 +52,13 @@ export default function MyEventsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize] = useState(12);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
 
   const [cancelModal, setCancelModal] = useState<EventListRes | null>(null);
   const [deleteModal, setDeleteModal] = useState<EventListRes | null>(null);
+  const [toolDrawer, setToolDrawer] = useState<{ event: EventListRes; tool: QuickActionTool } | null>(null);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
@@ -90,6 +106,10 @@ export default function MyEventsPage() {
           <p className="page__subtitle">Create and manage your events</p>
         </div>
         <div className="page__actions">
+          <div className="search-bar" style={{ flex: "0 1 260px", minWidth: 200 }}>
+            <div className="search-bar__icon"><Icon name="search" size={18} /></div>
+            <input type="text" className="form-input" placeholder="Search your events…" defaultValue={search} onChange={(e) => handleSearch(e.target.value)} />
+          </div>
           <button className="btn btn--primary" onClick={() => router.push("/my-events/new")}>
             <Icon name="plus" size={18} /> Create Event
           </button>
@@ -105,49 +125,70 @@ export default function MyEventsPage() {
         ))}
       </div>
 
-      <div className="card">
-        <div style={{ padding: "14px 16px" }}>
-          <div className="toolbar">
-            <div className="search-bar">
-              <div className="search-bar__icon"><Icon name="search" size={18} /></div>
-              <input type="text" className="form-input" placeholder="Search your events…" defaultValue={search} onChange={(e) => handleSearch(e.target.value)} />
-            </div>
-            <div className="toolbar__right">
-              <button className="btn btn--outline btn--sm" onClick={fetchEvents}><Icon name="refresh" size={16} /> Refresh</button>
-            </div>
+      {loading ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 18 }}>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ height: 280, borderRadius: "var(--radius)" }} />
+          ))}
+        </div>
+      ) : events.length === 0 ? (
+        <div className="card">
+          <div className="empty-state">
+            <Icon name="calendar" size={40} className="empty-state__icon" />
+            <p className="empty-state__text">No events yet</p>
+            <p className="empty-state__hint">Create your first event to get started</p>
           </div>
         </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 18 }}>
+          {events.map((e, idx) => (
+            <div key={e.id} className="event-card">
+              <div className="event-card__image-wrap" style={{ cursor: "pointer" }} onClick={() => router.push(`/my-events/${e.id}`)}>
+                {e.coverImageId ? (
+                  <img src={publicFileUrl(e.coverImageId)} alt={e.title} className="event-card__image" />
+                ) : (
+                  <div className="event-card__image-fallback"><Icon name="image" size={32} /></div>
+                )}
+                <span className={statusBadge(e.status)} style={{ position: "absolute", top: 10, left: 10 }}>
+                  {e.status.replace(/_/g, " ")}
+                </span>
+                {e.featured && (
+                  <span style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,.35)", borderRadius: "50%", width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--warning)" }}>
+                    <Icon name="star" size={14} filled />
+                  </span>
+                )}
+              </div>
 
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Event</th><th>Venue</th><th>Dates</th><th>Status</th><th>Booked</th><th style={{ width: 60 }}></th></tr></thead>
-            <tbody>
-              {loading ? Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: 6 }).map((_, j) => (<td key={j}><div className="skeleton" style={{ height: 16, width: "70%" }} /></td>))}</tr>
-              )) : events.length === 0 ? (
-                <tr><td colSpan={6}>
-                  <div className="empty-state">
-                    <Icon name="calendar" size={40} className="empty-state__icon" />
-                    <p className="empty-state__text">No events yet</p>
-                    <p className="empty-state__hint">Create your first event to get started</p>
+              <div className="event-card__body">
+                <span className="event-card__date">{fmtDate(e.startDate)} – {fmtDate(e.endDate)}</span>
+                <h3 className="event-card__title" style={{ cursor: "pointer" }} onClick={() => router.push(`/my-events/${e.id}`)}>
+                  {e.title}
+                </h3>
+                {e.venueName && (
+                  <div className="event-card__meta">
+                    <Icon name="map-pin" size={14} />
+                    {e.venueName}{e.city ? `, ${e.city}` : ""}
                   </div>
-                </td></tr>
-              ) : events.map((e, idx) => (
-                <tr key={e.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/my-events/${e.id}`)}>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {e.featured && <Icon name="star" size={14} />}
-                      <div>
-                        <div style={{ fontWeight: 500, fontSize: 14 }}>{e.title}</div>
-                        <div style={{ fontSize: 12, color: "var(--text-tertiary)" }}>{e.eventTypeName || "—"} · {e.categoryName || "—"}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td style={{ fontSize: 13 }}>{e.venueName || "—"}</td>
-                  <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>{fmtDate(e.startDate)} – {fmtDate(e.endDate)}</td>
-                  <td><span className={statusBadge(e.status)}>{e.status.replace(/_/g, " ")}</span></td>
-                  <td style={{ fontSize: 13 }}>{e.totalBooked}{e.maxCapacity ? ` / ${e.maxCapacity}` : ""}</td>
-                  <ActionsMenu alignUp={idx === events.length - 1}>
+                )}
+                <div className="event-card__meta">
+                  <Icon name="users" size={14} />
+                  {e.totalBooked}{e.maxCapacity ? ` / ${e.maxCapacity}` : ""} booked
+                </div>
+
+                <div className="event-card__footer" style={{ gap: 6 }}>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    {QUICK_ACTIONS.map((qa) => (
+                      <button
+                        key={qa.tool}
+                        className="btn btn--outline btn--sm"
+                        title={qa.label}
+                        onClick={() => setToolDrawer({ event: e, tool: qa.tool })}
+                      >
+                        <Icon name={qa.icon} size={14} />
+                      </button>
+                    ))}
+                  </div>
+                  <ActionsMenu as="div" alignUp={idx >= events.length - 2}>
                     <button className="actions-menu__item" onClick={() => router.push(`/my-events/${e.id}`)}><Icon name="eye" size={15} /> Manage</button>
                     {e.status === "DRAFT" && (
                       <button className="actions-menu__item" onClick={() => handlePublish(e)}><Icon name="check" size={15} /> Publish</button>
@@ -162,23 +203,23 @@ export default function MyEventsPage() {
                       </>
                     )}
                   </ActionsMenu>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && events.length > 0 && (
-          <div className="pagination">
-            <span>Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalElements)} of {totalElements}</span>
-            <div className="pagination__controls">
-              <button className="pagination__btn" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="chevron-left" size={16} /></button>
-              <span style={{ padding: "0 8px", fontSize: 13 }}>{page} / {totalPages}</span>
-              <button className="pagination__btn" disabled={page >= totalPages} onClick={() => setPage(page + 1)}><Icon name="chevron-right" size={16} /></button>
+                </div>
+              </div>
             </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && events.length > 0 && (
+        <div className="pagination" style={{ marginTop: 16 }}>
+          <span>Showing {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalElements)} of {totalElements}</span>
+          <div className="pagination__controls">
+            <button className="pagination__btn" disabled={page <= 1} onClick={() => setPage(page - 1)}><Icon name="chevron-left" size={16} /></button>
+            <span style={{ padding: "0 8px", fontSize: 13 }}>{page} / {totalPages}</span>
+            <button className="pagination__btn" disabled={page >= totalPages} onClick={() => setPage(page + 1)}><Icon name="chevron-right" size={16} /></button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <CancelEventModal event={cancelModal} onClose={() => setCancelModal(null)} onSuccess={() => { setCancelModal(null); fetchEvents(); }} />
 
@@ -189,6 +230,32 @@ export default function MyEventsPage() {
           <button className="btn btn--danger" onClick={handleDelete}>Delete</button>
         </div>
       </Modal>
+
+      <Drawer
+        open={!!toolDrawer}
+        onClose={() => setToolDrawer(null)}
+        title={toolDrawer?.event.title}
+        subtitle={toolDrawer ? `${fmtDate(toolDrawer.event.startDate)} – ${fmtDate(toolDrawer.event.endDate)}` : undefined}
+      >
+        {toolDrawer && (
+          <>
+            <div className="tabs" style={{ marginBottom: 16 }}>
+              {QUICK_ACTIONS.map((qa) => (
+                <button
+                  key={qa.tool}
+                  className={`tabs__tab ${toolDrawer.tool === qa.tool ? "tabs__tab--active" : ""}`}
+                  onClick={() => setToolDrawer({ event: toolDrawer.event, tool: qa.tool })}
+                >
+                  <Icon name={qa.icon} size={14} /> {qa.label}
+                </button>
+              ))}
+            </div>
+            {toolDrawer.tool === "chat" && <ChatTab eventId={toolDrawer.event.id} />}
+            {toolDrawer.tool === "tasks" && <TasksTab eventId={toolDrawer.event.id} />}
+            {toolDrawer.tool === "analytics" && <AnalyticsTab eventId={toolDrawer.event.id} />}
+          </>
+        )}
+      </Drawer>
     </div>
   );
 }

@@ -270,6 +270,14 @@ tr.tr--drag-hint td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .stat-card__value{font-size:28px;font-weight:700;margin-top:6px;letter-spacing:-.5px}
 .stat-card__sub{font-size:12px;color:var(--text-tertiary);margin-top:6px}
 
+/* Compact variant - narrow contexts like the analytics drawer, where five default-size stat
+   cards would force a lot of scrolling to see everything at once. */
+.stats-grid--compact{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.stat-card--compact{padding:12px 14px;border-radius:var(--radius)}
+.stat-card--compact .stat-card__label{font-size:11px}
+.stat-card--compact .stat-card__value{font-size:19px;margin-top:3px}
+.stat-card--compact .stat-card__sub{font-size:11px;margin-top:3px}
+
 /* ─── Table ─── */
 .table-wrap{overflow-x:auto}
 .table{width:100%;border-collapse:collapse}

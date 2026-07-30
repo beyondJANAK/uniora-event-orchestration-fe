@@ -19,12 +19,16 @@ const MENU_HEIGHT_ESTIMATE = 260;
 // element with `top:auto` has no normal-flow static position to resolve against, so browsers
 // don't reliably shrink-to-fit/grow upward from `bottom` alone. Instead we paint once with an
 // estimated height, measure the real rendered height, then correct `top` precisely.
-export default function ActionsMenu({ children, alignUp }: { children: ReactNode; alignUp?: boolean }) {
+//
+// `as` picks the wrapper element: "td" (default) for table rows, "div" for non-table contexts
+// like card grids.
+export default function ActionsMenu({ children, alignUp, as = "td" }: { children: ReactNode; alignUp?: boolean; as?: "td" | "div" }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const cellRef = useRef<HTMLTableDataCellElement>(null);
+  const cellRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<{ top: number; openUp: boolean } | null>(null);
+  const Wrapper = as;
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +72,7 @@ export default function ActionsMenu({ children, alignUp }: { children: ReactNode
   }
 
   return (
-    <td className="actions-cell" ref={cellRef} onClick={(e) => e.stopPropagation()}>
+    <Wrapper className="actions-cell" ref={cellRef as React.Ref<HTMLTableDataCellElement>} onClick={(e) => e.stopPropagation()}>
       <button className="actions-trigger" onClick={toggle}>
         <Icon name="more-vertical" size={18} />
       </button>
@@ -82,6 +86,6 @@ export default function ActionsMenu({ children, alignUp }: { children: ReactNode
         </div>,
         document.body
       )}
-    </td>
+    </Wrapper>
   );
 }

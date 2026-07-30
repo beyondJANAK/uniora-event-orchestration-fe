@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { eventApi, eventCloneApi } from "@/lib/api";
 import type { EventRes } from "@/lib/types";
 import { useToast } from "@/components/toast";
@@ -13,12 +13,8 @@ import ImagesTab from "./images-tab";
 import ScheduleTab from "./schedule-tab";
 import FaqsTab from "./faqs-tab";
 import StaffTab from "./staff-tab";
-import AnalyticsTab from "./analytics-tab";
 import BookingsTab from "./bookings-tab";
-import TasksTab from "./tasks-tab";
-
-const ALL_TABS = ["Overview", "Tickets", "Bookings", "Images", "Schedule", "FAQs", "Staff", "Tasks", "Analytics"] as const;
-type TabType = typeof ALL_TABS[number];
+import { EVENT_TABS } from "@/lib/event-tabs";
 
 function statusBadge(s: string) {
   if (s === "PUBLISHED") return "badge badge--active";
@@ -30,15 +26,16 @@ function statusBadge(s: string) {
   return "badge badge--default";
 }
 
-export default function EventManagementHubPage() {
+function EventManagementHubPageInner() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const eventId = Number(params.id);
+  const tab = searchParams.get("tab") ?? "overview";
 
   const [event, setEvent] = useState<EventRes | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<TabType>("Overview");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
@@ -155,21 +152,25 @@ export default function EventManagementHubPage() {
         </div>
       </div>
 
-      <div className="tabs">
-        {ALL_TABS.filter((t) => !(t === "Tickets" && event.free)).map((t) => (
-          <button key={t} className={`tabs__tab ${tab === t ? "tabs__tab--active" : ""}`} onClick={() => setTab(t)}>{t}</button>
+      <div className="tabs" style={{ flexWrap: "wrap" }}>
+        {EVENT_TABS.filter((t) => !(t.hideWhenFree && event.free)).map((t) => (
+          <button
+            key={t.key}
+            className={`tabs__tab ${tab === t.key ? "tabs__tab--active" : ""}`}
+            onClick={() => router.push(`/my-events/${eventId}?tab=${t.key}`)}
+          >
+            {t.label}
+          </button>
         ))}
       </div>
 
-      {tab === "Overview" && <OverviewTab event={event} onUpdated={fetchEvent} />}
-      {tab === "Tickets" && <TicketsTab eventId={eventId} isFree={event.free} maxCapacity={event.maxCapacity} eventCurrencyId={event.currencyId} eventStartDate={event.startDate} eventStartTime={event.startTime} eventEndDate={event.endDate} eventEndTime={event.endTime} />}
-      {tab === "Bookings" && <BookingsTab eventId={eventId} />}
-      {tab === "Images" && <ImagesTab eventId={eventId} />}
-      {tab === "Schedule" && <ScheduleTab eventId={eventId} />}
-      {tab === "FAQs" && <FaqsTab eventId={eventId} />}
-      {tab === "Staff" && <StaffTab eventId={eventId} />}
-      {tab === "Tasks" && <TasksTab eventId={eventId} />}
-      {tab === "Analytics" && <AnalyticsTab eventId={eventId} />}
+      {tab === "overview" && <OverviewTab event={event} onUpdated={fetchEvent} />}
+      {tab === "tickets" && <TicketsTab eventId={eventId} isFree={event.free} maxCapacity={event.maxCapacity} eventCurrencyId={event.currencyId} eventStartDate={event.startDate} eventStartTime={event.startTime} eventEndDate={event.endDate} eventEndTime={event.endTime} />}
+      {tab === "bookings" && <BookingsTab eventId={eventId} />}
+      {tab === "images" && <ImagesTab eventId={eventId} />}
+      {tab === "schedule" && <ScheduleTab eventId={eventId} />}
+      {tab === "faqs" && <FaqsTab eventId={eventId} />}
+      {tab === "staff" && <StaffTab eventId={eventId} />}
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel Event">
         <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 16 }}>Cancel <strong>{event.title}</strong>? This cannot be undone.</p>
@@ -183,5 +184,13 @@ export default function EventManagementHubPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function EventManagementHubPage() {
+  return (
+    <Suspense fallback={null}>
+      <EventManagementHubPageInner />
+    </Suspense>
   );
 }

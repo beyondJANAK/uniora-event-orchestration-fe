@@ -33,15 +33,24 @@ export default function NewEventPage() {
   const [venues, setVenues] = useState<VenueRes[]>([]);
 
   useEffect(() => {
-    masterDataApi.getEventTypes().then((r) => setEventTypes(r.data)).catch(() => {});
-    masterDataApi.getEventCategories().then((r) => setCategories(r.data)).catch(() => {});
+    masterDataApi.getEventTypes().then((r) => setEventTypes(r.data)).catch(() => toast("Failed to load event types", "error"));
+    masterDataApi.getEventCategories().then((r) => setCategories(r.data)).catch(() => toast("Failed to load event categories", "error"));
     masterDataApi.getCurrencies().then((r) => setCurrencies(r.data)).catch(() => {});
     venueApi.getMyVenues({ page: 1, size: 100 }).then((r) => setVenues(r.data.content || [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function submit() {
-    if (!form.title.trim() || !form.eventTypeId || !form.categoryId || !form.startDate || !form.endDate || !form.startTime || !form.endTime) {
-      toast("Title, event type, category, and dates/times are required", "error");
+    const missing: string[] = [];
+    if (!form.title.trim()) missing.push("Title");
+    if (!form.eventTypeId) missing.push("Event Type");
+    if (!form.categoryId) missing.push("Category");
+    if (!form.startDate) missing.push("Start Date");
+    if (!form.endDate) missing.push("End Date");
+    if (!form.startTime) missing.push("Start Time");
+    if (!form.endTime) missing.push("End Time");
+    if (missing.length > 0) {
+      toast(`Missing: ${missing.join(", ")}`, "error");
       return;
     }
     setLoading(true);
