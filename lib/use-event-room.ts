@@ -23,10 +23,17 @@ function participantKey(p: { type: string; refId: number | null }) {
   return `${p.type}:${p.refId}`;
 }
 
-// STUN alone gets most connections through; TURN (coturn, see docker-compose.yml) is what
-// makes it reliable off a single LAN - restrictive NATs (campus wifi, mobile carriers) need it.
+// STUN alone gets most connections through; TURN (see NEXT_PUBLIC_TURN_URL) is what makes it
+// reliable off a single LAN - restrictive NATs (campus wifi, mobile carriers) need it. Several
+// Google STUN hosts are listed for redundancy - they're free/keyless, no reason to rely on one.
 function iceServers(): RTCIceServer[] {
-  const servers: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+  const servers: RTCIceServer[] = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: "stun:stun4.l.google.com:19302" },
+  ];
   const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
   if (turnUrl) {
     servers.push({
