@@ -194,8 +194,12 @@ export interface NotificationFilterReq {
   size?: number;
 }
 
+export type BroadcastTarget = "SINGLE_USER" | "ALL_CUSTOMERS" | "EVENT_STAFF";
+
 export interface SendNotificationReq {
-  userId: number;
+  userId?: number;
+  target?: BroadcastTarget;
+  eventId?: number;
   // Either templateName, or at least one custom*Body field, is required.
   templateName?: NotificationTemplateName;
   channels: NotificationChannel[];
@@ -1352,6 +1356,8 @@ export interface AuditLogRes {
 export interface AuditLogFilterReq {
   searchValue?: string;
   action?: AuditAction | null;
+  fromDate?: string;
+  toDate?: string;
   page?: number;
   size?: number;
 }

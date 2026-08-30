@@ -22,6 +22,38 @@ const ACTION_STYLE: Record<AuditAction, { badge: string; color: string }> = {
   TRUNCATE: { badge: "badge badge--rejected", color: "#ef4444" },
 };
 
+type DatePreset = "ALL" | "24H" | "7D" | "30D" | "CUSTOM";
+
+const DATE_PRESETS: Array<{ label: string; value: DatePreset }> = [
+  { label: "All Time",       value: "ALL" },
+  { label: "Last 24 Hours",  value: "24H" },
+  { label: "Last 7 Days",    value: "7D" },
+  { label: "Last 30 Days",   value: "30D" },
+  { label: "Custom Range",   value: "CUSTOM" },
+];
+
+function toIsoDate(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
+
+// Backend filters by whole calendar day, so "Last 24 Hours" resolves to today's date.
+function presetToRange(preset: DatePreset): { from: string; to: string } {
+  const today = new Date();
+  const to = toIsoDate(today);
+  switch (preset) {
+    case "24H": return { from: to, to };
+    case "7D": {
+      const from = new Date(today); from.setDate(from.getDate() - 6);
+      return { from: toIsoDate(from), to };
+    }
+    case "30D": {
+      const from = new Date(today); from.setDate(from.getDate() - 29);
+      return { from: toIsoDate(from), to };
+    }
+    default: return { from: "", to: "" };
+  }
+}
+
 function fmtDate(d: string) {
   return new Date(d).toLocaleString("en-US", {
     year: "numeric", month: "short", day: "numeric",
@@ -168,6 +200,9 @@ export default function AuditLogsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [action, setAction] = useState<AuditAction | "">("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
@@ -188,7 +223,7 @@ export default function AuditLogsPage() {
   const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await auditLogApi.list({ searchValue: search, action: action || null, page, size: PAGE_SIZE });
+      const res = await auditLogApi.list({ searchValue: search, action: action || null, fromDate, toDate, page, size: PAGE_SIZE });
       const data = res.data as PaginatedRes<AuditLogRes>;
       setLogs(data.content || []);
       setTotalPages(data.totalPages || 1);
@@ -198,7 +233,7 @@ export default function AuditLogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, action, page, toast]);
+  }, [search, action, fromDate, toDate, page, toast]);
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
@@ -235,6 +270,15 @@ export default function AuditLogsPage() {
     setPage(1);
   }
 
+  function handleDatePreset(preset: DatePreset) {
+    setDatePreset(preset);
+    setPage(1);
+    if (preset === "CUSTOM") return;
+    const { from, to } = presetToRange(preset);
+    setFromDate(from);
+    setToDate(to);
+  }
+
   const start = (page - 1) * PAGE_SIZE + 1;
   const end = Math.min(page * PAGE_SIZE, totalElements);
 
@@ -253,8 +297,8 @@ export default function AuditLogsPage() {
       <div className="card">
         {/* ── Toolbar ── */}
         <div className="card__body" style={{ paddingBottom: 0 }}>
-          <div className="toolbar" style={{ marginBottom: 0 }}>
-            <div className="tabs" style={{ borderBottom: "none", marginBottom: 0 }}>
+          <div className="toolbar" style={{ marginBottom: datePreset === "CUSTOM" ? 12 : 0, flexWrap: "wrap", alignItems: "center", rowGap: 10 }}>
+            <div className="tabs" style={{ borderBottom: "none", marginBottom: 0, flexShrink: 0 }}>
               {ALL_ACTIONS.map((a) => (
                 <button
                   key={a.value}
@@ -266,18 +310,58 @@ export default function AuditLogsPage() {
                 </button>
               ))}
             </div>
-            <div className="toolbar__right">
-              <div className="search-bar">
+            <div className="toolbar__right" style={{ gap: 8, flexWrap: "nowrap", flexShrink: 0, alignItems: "center", marginTop: -2 }}>
+              <div className="search-bar" style={{ flexShrink: 0 }}>
                 <div className="search-bar__icon"><Icon name="search" size={14} /></div>
                 <input
                   className="form-input"
-                  placeholder="Search by table name…"
+                  placeholder="Search by table or changed by…"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                   style={{ padding: "6px 12px 6px 36px", fontSize: 13 }}
                 />
               </div>
+              <select
+                className="form-select"
+                value={datePreset}
+                onChange={(e) => handleDatePreset(e.target.value as DatePreset)}
+                style={{ fontSize: 13, width: 150, flexShrink: 0 }}
+              >
+                {DATE_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+              {(search || datePreset !== "ALL") && (
+                <button
+                  className="btn btn--outline btn--sm"
+                  style={{ flexShrink: 0 }}
+                  onClick={() => { setSearch(""); setFromDate(""); setToDate(""); setDatePreset("ALL"); setPage(1); }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
+
+            {datePreset === "CUSTOM" && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", flexBasis: "100%" }}>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>From</span>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+                  style={{ fontSize: 13 }}
+                />
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>To</span>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+                  style={{ fontSize: 13 }}
+                />
+              </div>
+            )}
           </div>
         </div>
 

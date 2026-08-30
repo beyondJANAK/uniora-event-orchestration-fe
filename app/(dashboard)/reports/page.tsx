@@ -3,7 +3,10 @@
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { reportApi, BASE_URL, getAccessToken } from "@/lib/api";
-import type { EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow } from "@/lib/types";
+import type {
+  EventReportRow, BookingReportRow, RevenueReportRow, PayoutReportRow,
+  PlatformOverviewRes, MonthlyRevenueRes, TopEventRes, CategoryBreakdownRes, BookingStatusBreakdownRes,
+} from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
@@ -52,6 +55,8 @@ function ExportButton({ tab, filter }: { tab: string; filter: { searchValue: str
       url = `${BASE_URL}${REPORT_PATH}/reports/bookings/export`;
       body = JSON.stringify({ searchValue: filter.searchValue, status: filter.status || null });
       method = "POST";
+    } else if (tab === "payouts") {
+      url = `${BASE_URL}${REPORT_PATH}/reports/payouts/export`;
     } else {
       url = `${BASE_URL}${REPORT_PATH}/reports/revenue/export`;
     }
@@ -105,6 +110,292 @@ function bookingBadge(s: string) {
     case "EXPIRED":   return "inactive";
     default:          return "pending";
   }
+}
+
+// ── Overview tab (charts) ──────────────────────────────────────────
+// Fixed categorical hue order (validated CVD-safe adjacent pairing) - never cycled per-render.
+const CATEGORICAL_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"];
+const OTHER_COLOR = "#898781";
+const SEQUENTIAL_BLUE = "#2a78d6";
+
+const STATUS_COLORS: Record<string, string> = {
+  CONFIRMED: "var(--success)",
+  CANCELLED: "var(--error)",
+  REFUNDED: "var(--warning)",
+  EXPIRED: "var(--text-tertiary)",
+};
+
+function fmtCompactNPR(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.round(n));
+}
+
+function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: "16px 18px", background: "var(--surface)" }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", marginBottom: 14 }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function EmptyChart({ label }: { label: string }) {
+  return <div style={{ padding: "32px 0", textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 }}>{label}</div>;
+}
+
+// Line + area chart for a single magnitude series over time, with a hover crosshair + tooltip.
+function RevenueTrendChart({ data }: { data: MonthlyRevenueRes[] }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  if (data.length === 0) return <EmptyChart label="No revenue data yet" />;
+
+  const W = 680, H = 220, ML = 50, MR = 12, MT = 12, MB = 28;
+  const plotW = W - ML - MR, plotH = H - MT - MB;
+  const maxVal = Math.max(...data.map((d) => d.grossRevenue), 1) * 1.15;
+  const n = data.length;
+  const x = (i: number) => ML + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+  const y = (v: number) => MT + plotH - (v / maxVal) * plotH;
+
+  const linePath = data.map((d, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(d.grossRevenue)}`).join(" ");
+  const areaPath = `${linePath} L ${x(n - 1)} ${MT + plotH} L ${x(0)} ${MT + plotH} Z`;
+  const gridLines = [0, 0.25, 0.5, 0.75, 1];
+
+  function handleMove(e: React.MouseEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * W;
+    let nearest = 0, bestDist = Infinity;
+    for (let i = 0; i < n; i++) {
+      const dist = Math.abs(x(i) - relX);
+      if (dist < bestDist) { bestDist = dist; nearest = i; }
+    }
+    setHoverIdx(nearest);
+  }
+
+  const hovered = hoverIdx !== null ? data[hoverIdx] : null;
+  const tooltipLeft = hoverIdx !== null && x(hoverIdx) > W - 140;
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", overflow: "visible" }}
+      onMouseMove={handleMove} onMouseLeave={() => setHoverIdx(null)}>
+      {gridLines.map((g) => (
+        <g key={g}>
+          <line x1={ML} x2={W - MR} y1={MT + plotH * (1 - g)} y2={MT + plotH * (1 - g)} stroke="var(--border)" strokeWidth={1} />
+          <text x={ML - 8} y={MT + plotH * (1 - g) + 4} textAnchor="end" fontSize={10} fill="var(--text-tertiary)">
+            {fmtCompactNPR(maxVal * g)}
+          </text>
+        </g>
+      ))}
+      <path d={areaPath} fill={SEQUENTIAL_BLUE} opacity={0.12} stroke="none" />
+      <path d={linePath} fill="none" stroke={SEQUENTIAL_BLUE} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      {data.map((d, i) => (
+        <circle key={d.month} cx={x(i)} cy={y(d.grossRevenue)} r={i === hoverIdx ? 5 : 3.5}
+          fill="var(--surface)" stroke={SEQUENTIAL_BLUE} strokeWidth={2} />
+      ))}
+      {data.map((d, i) => (
+        (n <= 8 || i % Math.ceil(n / 8) === 0) && (
+          <text key={d.month} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--text-tertiary)">{d.month}</text>
+        )
+      ))}
+      {hoverIdx !== null && (
+        <line x1={x(hoverIdx)} x2={x(hoverIdx)} y1={MT} y2={MT + plotH} stroke="var(--border-strong)" strokeWidth={1} strokeDasharray="3,3" />
+      )}
+      {hovered && (
+        <g transform={`translate(${tooltipLeft ? x(hoverIdx!) - 132 : x(hoverIdx!) + 10}, ${MT + 4})`}>
+          <rect width={122} height={44} rx={6} fill="var(--surface)" stroke="var(--border)" />
+          <text x={10} y={17} fontSize={11} fontWeight={600} fill="var(--text)">{hovered.month}</text>
+          <text x={10} y={33} fontSize={11} fill="var(--text-secondary)">{fmtNPR(hovered.grossRevenue)}</text>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// Ranked horizontal bar chart - single hue (magnitude/ranking, not identity).
+function TopEventsChart({ data }: { data: TopEventRes[] }) {
+  if (data.length === 0) return <EmptyChart label="No event revenue yet" />;
+  const rows = data.slice(0, 8);
+  const maxVal = Math.max(...rows.map((r) => r.grossRevenue), 1);
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      {rows.map((r) => (
+        <div key={r.eventId} style={{ display: "grid", gridTemplateColumns: "140px 1fr auto", gap: 10, alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.eventTitle}>
+            {r.eventTitle}
+          </span>
+          <div style={{ background: "var(--bg-subtle)", borderRadius: 4, height: 16, position: "relative" }}>
+            <div
+              style={{ width: `${(r.grossRevenue / maxVal) * 100}%`, minWidth: 4, height: "100%", background: SEQUENTIAL_BLUE, borderRadius: 4, transition: "width .2s" }}
+              title={`${r.eventTitle}: ${fmtNPR(r.grossRevenue)} (${r.confirmedBookings} bookings)`}
+            />
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{fmtCompactNPR(r.grossRevenue)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Vertical bar chart - categorical identity (each category gets a fixed, distinct hue) + legend.
+function CategoryBreakdownChart({ data }: { data: CategoryBreakdownRes[] }) {
+  if (data.length === 0) return <EmptyChart label="No category data yet" />;
+  // Cap at 7 direct categorical slots; fold any remainder into one "Other" bucket rather than
+  // silently dropping it (an 8th+ hue can't clear the CVD-safe adjacent pairing).
+  let capped = data.slice(0, 7);
+  const overflow = data.slice(7);
+  if (overflow.length > 0) {
+    capped = [...capped, {
+      categoryName: "Other",
+      revenue: overflow.reduce((s, c) => s + c.revenue, 0),
+      eventCount: overflow.reduce((s, c) => s + c.eventCount, 0),
+      bookingCount: overflow.reduce((s, c) => s + c.bookingCount, 0),
+    }];
+  }
+  const colorFor = (i: number) => i < CATEGORICAL_COLORS.length ? CATEGORICAL_COLORS[i] : OTHER_COLOR;
+  const maxVal = Math.max(...capped.map((c) => c.revenue), 1);
+  const W = 680, H = 200, barGap = 14;
+  const barW = (W - barGap * (capped.length + 1)) / capped.length;
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }}>
+        {capped.map((c, i) => {
+          const h = (c.revenue / maxVal) * (H - 30);
+          const xPos = barGap + i * (barW + barGap);
+          return (
+            <g key={c.categoryName}>
+              <rect x={xPos} y={H - 22 - h} width={barW} height={h} rx={4} fill={colorFor(i)}>
+                <title>{`${c.categoryName}: ${fmtNPR(c.revenue)} · ${c.eventCount} events · ${c.bookingCount} bookings`}</title>
+              </rect>
+              <text x={xPos + barW / 2} y={H - 22 - h - 6} textAnchor="middle" fontSize={10} fontWeight={600} fill="var(--text)">
+                {fmtCompactNPR(c.revenue)}
+              </text>
+            </g>
+          );
+        })}
+        <line x1={0} x2={W} y1={H - 22} y2={H - 22} stroke="var(--border-strong)" strokeWidth={1} />
+      </svg>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: 10 }}>
+        {capped.map((c, i) => (
+          <div key={c.categoryName} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)" }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: colorFor(i), flexShrink: 0 }} />
+            {c.categoryName}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Horizontal bar chart - status is semantic state, so colors reuse the app's existing badge palette.
+function BookingStatusChart({ data }: { data: BookingStatusBreakdownRes[] }) {
+  if (data.length === 0) return <EmptyChart label="No booking data yet" />;
+  const total = data.reduce((sum, d) => sum + d.count, 0) || 1;
+  const colorFor = (status: string, i: number) => STATUS_COLORS[status] ?? CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length];
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      {data.map((d, i) => (
+        <div key={d.status} style={{ display: "grid", gridTemplateColumns: "110px 1fr auto", gap: 10, alignItems: "center" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)" }}>
+            <span style={{ width: 9, height: 9, borderRadius: 2, background: colorFor(d.status, i), flexShrink: 0 }} />
+            {d.status}
+          </span>
+          <div style={{ background: "var(--bg-subtle)", borderRadius: 4, height: 14 }}>
+            <div style={{ width: `${(d.count / total) * 100}%`, minWidth: 4, height: "100%", background: colorFor(d.status, i), borderRadius: 4 }} />
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{d.count}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OverviewTab({ isAdmin }: { isAdmin: boolean }) {
+  const { toast } = useToast();
+  const [overview, setOverview] = useState<PlatformOverviewRes | null>(null);
+  const [trend, setTrend] = useState<MonthlyRevenueRes[]>([]);
+  const [topEvents, setTopEvents] = useState<TopEventRes[]>([]);
+  const [categories, setCategories] = useState<CategoryBreakdownRes[]>([]);
+  const [statusBreakdown, setStatusBreakdown] = useState<BookingStatusBreakdownRes[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      reportApi.getOverview(),
+      reportApi.getRevenueTrend(),
+      reportApi.getTopEvents(),
+      reportApi.getCategoryBreakdown(),
+      reportApi.getBookingStatusBreakdown(),
+    ])
+      .then(([o, t, te, c, sb]) => {
+        setOverview(o.data);
+        setTrend(t.data || []);
+        setTopEvents(te.data || []);
+        setCategories(c.data || []);
+        setStatusBreakdown(sb.data || []);
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : "Failed to load overview", "error"))
+      .finally(() => setLoading(false));
+  }, [toast]);
+
+  return (
+    <div className="md-content">
+      <div className="md-content__header">
+        <h2 className="md-content__title">{isAdmin ? "Platform Overview" : "My Overview"}</h2>
+      </div>
+
+      {loading ? (
+        <div style={{ padding: 16, display: "grid", gap: 16 }}>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="skeleton" style={{ height: 180, borderRadius: 10 }} />
+          ))}
+        </div>
+      ) : (
+        <div style={{ padding: 16, display: "grid", gap: 16 }}>
+          {overview && (
+            <div className="stats-grid" style={{ marginBottom: 0 }}>
+              <div className="stat-card">
+                <div className="stat-card__label">Gross Revenue</div>
+                <div className="stat-card__value">{fmtNPR(overview.totalGrossRevenue)}</div>
+                <div className="stat-card__sub">{fmtNPR(overview.totalPlatformFees)} platform fees</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card__label">Total Bookings</div>
+                <div className="stat-card__value">{overview.totalBookings}</div>
+                <div className="stat-card__sub">{overview.confirmedBookings} confirmed · {overview.cancelledBookings} cancelled</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card__label">Total Events</div>
+                <div className="stat-card__value">{overview.totalEvents}</div>
+                <div className="stat-card__sub">{overview.publishedEvents} published · {overview.completedEvents} completed</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card__label">Organizer Payouts</div>
+                <div className="stat-card__value">{fmtNPR(overview.totalOrganizerPayouts)}</div>
+                <div className="stat-card__sub">{fmtNPR(overview.pendingOrganizerEarnings)} pending</div>
+              </div>
+            </div>
+          )}
+
+          <ChartCard title="Monthly Revenue Trend">
+            <RevenueTrendChart data={trend} />
+          </ChartCard>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <ChartCard title="Top Events by Revenue">
+              <TopEventsChart data={topEvents} />
+            </ChartCard>
+            <ChartCard title="Booking Status Breakdown">
+              <BookingStatusChart data={statusBreakdown} />
+            </ChartCard>
+          </div>
+
+          <ChartCard title="Revenue by Category">
+            <CategoryBreakdownChart data={categories} />
+          </ChartCard>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ── Events tab ───────────────────────────────────────────────────
@@ -398,6 +689,9 @@ function PayoutsTab({ isAdmin }: { isAdmin: boolean }) {
     <div className="md-content">
       <div className="md-content__header">
         <h2 className="md-content__title">{isAdmin ? "Payouts Report" : "My Payouts"}</h2>
+        <div className="md-content__toolbar">
+          <ExportButton tab="payouts" filter={{ searchValue: "", status: "" }} />
+        </div>
       </div>
       {loading ? (
         <div style={{ padding: "12px 16px" }}>
@@ -452,10 +746,11 @@ function ReportsInner() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const isAdmin = user?.userType === "SUPER_ADMIN";
-  const activeTab = searchParams.get("tab") || "events";
+  const activeTab = searchParams.get("tab") || "overview";
 
   return (
     <div className="md-page">
+      {activeTab === "overview" && <OverviewTab isAdmin={isAdmin} />}
       {activeTab === "events"   && <EventsTab isAdmin={isAdmin} />}
       {activeTab === "bookings" && <BookingsTab isAdmin={isAdmin} />}
       {activeTab === "revenue"  && <RevenueTab isAdmin={isAdmin} />}

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import Icon from "./icon";
 
 const ADMIN_ITEMS = [
+  { key: "overview", label: "Overview",       icon: "bar-chart", desc: "Charts & platform stats" },
   { key: "events",   label: "Events Report",  icon: "calendar",  desc: "All events with revenue" },
   { key: "bookings", label: "Bookings Report", icon: "users",     desc: "All booking records" },
   { key: "revenue",  label: "Revenue Report",  icon: "bar-chart", desc: "Monthly revenue breakdown" },
@@ -12,6 +13,7 @@ const ADMIN_ITEMS = [
 ];
 
 const ORGANIZER_ITEMS = [
+  { key: "overview", label: "Overview",    icon: "bar-chart", desc: "Charts & event stats" },
   { key: "events",   label: "My Events",   icon: "calendar",  desc: "Your events with revenue" },
   { key: "bookings", label: "My Bookings", icon: "users",     desc: "Bookings for your events" },
   { key: "revenue",  label: "My Revenue",  icon: "bar-chart", desc: "Your monthly revenue" },

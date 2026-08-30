@@ -358,7 +358,7 @@ export const notificationAdminApi = {
     }),
 
   send: (data: SendNotificationReq) =>
-    api<boolean>(`${NOTIF_ADM}/send`, { method: "POST", body: { data } }),
+    api<number>(`${NOTIF_ADM}/send`, { method: "POST", body: { data } }),
 };
 
 // ════════════════════════════════════════
@@ -841,7 +841,16 @@ export const auditLogApi = {
   list: (filter: AuditLogFilterReq = {}) =>
     api<PaginatedRes<AuditLogRes>>(`${ADMIN}/audit-logs/page`, {
       method: "POST",
-      body: { data: { searchValue: filter.searchValue ?? "", action: filter.action ?? null, page: filter.page ?? 1, size: filter.size ?? 20 } },
+      body: {
+        data: {
+          searchValue: filter.searchValue ?? "",
+          action: filter.action ?? null,
+          fromDate: filter.fromDate || null,
+          toDate: filter.toDate || null,
+          page: filter.page ?? 1,
+          size: filter.size ?? 20,
+        },
+      },
     }),
   history: (filter: AuditLogHistoryFilterReq) =>
     api<PaginatedRes<AuditLogRes>>(`${ADMIN}/audit-logs/history`, {

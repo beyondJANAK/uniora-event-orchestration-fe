@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { notificationTemplateApi, notificationAdminApi, adminApi } from "@/lib/api";
+import { notificationTemplateApi, notificationAdminApi, adminApi, reportApi } from "@/lib/api";
 import type {
   NotificationTemplateRes, NotificationLogRes, PaginatedRes, NotificationTemplateReq,
-  DropdownRes, NotificationTemplateName, NotificationChannel,
+  DropdownRes, NotificationTemplateName, NotificationChannel, BroadcastTarget, EventReportRow,
 } from "@/lib/types";
 import { NOTIFICATION_TEMPLATE_NAMES, RESERVED_NOTIFICATION_VARIABLES, USER_TYPES } from "@/lib/types";
 import { useToast } from "@/components/toast";
@@ -514,6 +514,10 @@ function SendTab() {
   const [selectedUserId, setSelectedUserId] = useState<number | "">("");
   const [selectedUserLabel, setSelectedUserLabel] = useState("");
 
+  const [target, setTarget] = useState<BroadcastTarget>("SINGLE_USER");
+  const [events, setEvents] = useState<EventReportRow[]>([]);
+  const [selectedEventId, setSelectedEventId] = useState<number | "">("");
+
   const [emailPreviewHtml, setEmailPreviewHtml] = useState<string | null>(null);
   const [emailPreviewLoading, setEmailPreviewLoading] = useState(false);
   const previewDebounce = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -521,6 +525,11 @@ function SendTab() {
   useEffect(() => {
     notificationTemplateApi.getDropdown().then((res) => setTemplates(res.data || [])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (target !== "EVENT_STAFF" || events.length > 0) return;
+    reportApi.getEventsReport().then((res) => setEvents(res.data || [])).catch(() => {});
+  }, [target, events.length]);
 
   const fetchUsersPage = useCallback(async (page: number, search: string) => {
     const res = await adminApi.getUsersDropdown({ userType: userTypeFilter || undefined, searchValue: search, page, size: 20 });
@@ -580,8 +589,12 @@ function SendTab() {
     setChannels([]); setEmailPreviewHtml(null);
   }
 
+  const recipientReady = target === "SINGLE_USER" ? !!selectedUserId
+    : target === "EVENT_STAFF" ? !!selectedEventId
+    : true; // ALL_CUSTOMERS needs no extra selection
+
   async function handleSend() {
-    if (!selectedUserId) { toast("A recipient is required", "error"); return; }
+    if (!recipientReady) { toast(target === "EVENT_STAFF" ? "Select an event" : "A recipient is required", "error"); return; }
     if (channels.length === 0) { toast("Select at least one channel", "error"); return; }
     if (mode === "template" && !selectedTemplate) { toast("A template is required", "error"); return; }
     if (mode === "custom" && !customEmailBody.trim() && !customInAppBody.trim()) {
@@ -589,19 +602,25 @@ function SendTab() {
     }
     setLoading(true);
     try {
-      await notificationAdminApi.send(mode === "template" ? {
-        userId: Number(selectedUserId),
+      const targeting = target === "SINGLE_USER"
+        ? { target: "SINGLE_USER" as const, userId: Number(selectedUserId) }
+        : target === "EVENT_STAFF"
+        ? { target: "EVENT_STAFF" as const, eventId: Number(selectedEventId) }
+        : { target: "ALL_CUSTOMERS" as const };
+      const res = await notificationAdminApi.send(mode === "template" ? {
+        ...targeting,
         templateName: selectedTemplate!.name as NotificationTemplateName,
         channels,
         variables: varValues,
       } : {
-        userId: Number(selectedUserId),
+        ...targeting,
         channels,
         customEmailSubject: customSubject || undefined,
         customEmailBody: customEmailBody || undefined,
         customInAppBody: customInAppBody || undefined,
       });
-      toast("Notification sent", "success");
+      const count = res.data ?? 0;
+      toast(target === "SINGLE_USER" ? "Notification sent" : `Notification sent to ${count} recipient${count === 1 ? "" : "s"}`, "success");
       resetForm();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed", "error");
@@ -660,22 +679,60 @@ function SendTab() {
           </div>
 
           <div className="form-group">
-            <label>Filter by User Type</label>
-            <select className="form-select" value={userTypeFilter} onChange={(e) => { setUserTypeFilter(e.target.value); setSelectedUserId(""); }}>
-              <option value="">All Types</option>
-              {USER_TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
-            </select>
+            <label>Send To</label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className={`btn btn--sm ${target === "SINGLE_USER" ? "btn--primary" : "btn--outline"}`} onClick={() => setTarget("SINGLE_USER")}>
+                Single User
+              </button>
+              <button type="button" className={`btn btn--sm ${target === "ALL_CUSTOMERS" ? "btn--primary" : "btn--outline"}`} onClick={() => setTarget("ALL_CUSTOMERS")}>
+                All Customers
+              </button>
+              <button type="button" className={`btn btn--sm ${target === "EVENT_STAFF" ? "btn--primary" : "btn--outline"}`} onClick={() => setTarget("EVENT_STAFF")}>
+                Event Staff
+              </button>
+            </div>
           </div>
-          <div className="form-group">
-            <label>Recipient <span style={{ color: "var(--error)" }}>*</span></label>
-            <SearchableSelect
-              key={userTypeFilter}
-              value={selectedUserId}
-              onChange={(id, opt) => { setSelectedUserId(id); setSelectedUserLabel(opt.label); }}
-              fetchPage={fetchUsersPage}
-              placeholder="Search and select a user…"
-            />
-          </div>
+
+          {target === "SINGLE_USER" && (
+            <>
+              <div className="form-group">
+                <label>Filter by User Type</label>
+                <select className="form-select" value={userTypeFilter} onChange={(e) => { setUserTypeFilter(e.target.value); setSelectedUserId(""); }}>
+                  <option value="">All Types</option>
+                  {USER_TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Recipient <span style={{ color: "var(--error)" }}>*</span></label>
+                <SearchableSelect
+                  key={userTypeFilter}
+                  value={selectedUserId}
+                  onChange={(id, opt) => { setSelectedUserId(id); setSelectedUserLabel(opt.label); }}
+                  fetchPage={fetchUsersPage}
+                  placeholder="Search and select a user…"
+                />
+              </div>
+            </>
+          )}
+
+          {target === "EVENT_STAFF" && (
+            <div className="form-group">
+              <label>Event <span style={{ color: "var(--error)" }}>*</span></label>
+              <select className="form-select" value={selectedEventId} onChange={(e) => setSelectedEventId(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Select an event…</option>
+                {events.map((ev) => <option key={ev.eventId} value={ev.eventId}>{ev.title}</option>)}
+              </select>
+              <p style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 6 }}>
+                Sent to every active staff member (volunteers, gate keepers, event managers) assigned to this event.
+              </p>
+            </div>
+          )}
+
+          {target === "ALL_CUSTOMERS" && (
+            <p style={{ fontSize: 13, color: "var(--text-secondary)", background: "var(--bg-subtle)", padding: "10px 12px", borderRadius: 6 }}>
+              This will be sent to every active customer account on the platform.
+            </p>
+          )}
 
           {mode === "template" ? (
             <>
@@ -745,7 +802,7 @@ function SendTab() {
           )}
 
           <button className={`btn btn--primary ${loading ? "btn--loading" : ""}`}
-            disabled={loading || !selectedUserId || channels.length === 0 || (mode === "template" ? !selectedTemplate : !(customEmailBody.trim() || customInAppBody.trim()))}
+            disabled={loading || !recipientReady || channels.length === 0 || (mode === "template" ? !selectedTemplate : !(customEmailBody.trim() || customInAppBody.trim()))}
             onClick={handleSend} style={{ marginTop: 8 }}>
             <Icon name="send" size={16} /> Send Notification
           </button>
