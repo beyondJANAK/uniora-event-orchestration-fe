@@ -40,6 +40,7 @@ function EventManagementHubPageInner() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cloneLoading, setCloneLoading] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
 
   const fetchEvent = useCallback(async () => {
     setLoading(true);
@@ -74,7 +75,7 @@ function EventManagementHubPageInner() {
   }
 
   async function handleClone() {
-    if (!window.confirm("Clone this event? A draft copy will be created with all tickets, schedule, and FAQs.")) return;
+    setCloneOpen(false);
     setCloneLoading(true);
     try {
       const res = await eventCloneApi.clone(eventId);
@@ -125,7 +126,7 @@ function EventManagementHubPageInner() {
         <div className="page__actions">
           {event.status === "DRAFT" && (
             <>
-              <button className={`btn btn--outline ${cloneLoading ? "btn--loading" : ""}`} disabled={cloneLoading} onClick={handleClone}><Icon name="copy" size={16} /> Clone Event</button>
+              <button className={`btn btn--outline ${cloneLoading ? "btn--loading" : ""}`} disabled={cloneLoading} onClick={() => setCloneOpen(true)}><Icon name="copy" size={16} /> Clone Event</button>
               <button className="btn btn--success" onClick={handlePublish}><Icon name="check" size={16} /> Submit for Approval</button>
             </>
           )}
@@ -181,6 +182,16 @@ function EventManagementHubPageInner() {
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <button className="btn btn--outline" onClick={() => setCancelOpen(false)}>Back</button>
           <button className={`btn btn--danger ${cancelLoading ? "btn--loading" : ""}`} disabled={cancelLoading || !cancelReason.trim()} onClick={handleCancel}>Cancel Event</button>
+        </div>
+      </Modal>
+
+      <Modal open={cloneOpen} onClose={() => setCloneOpen(false)} title="Clone Event">
+        <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 20 }}>
+          Clone <strong>{event.title}</strong>? A draft copy will be created with all tickets, schedule, and FAQs.
+        </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button className="btn btn--outline" onClick={() => setCloneOpen(false)}>Cancel</button>
+          <button className={`btn btn--primary ${cloneLoading ? "btn--loading" : ""}`} disabled={cloneLoading} onClick={handleClone}>Clone Event</button>
         </div>
       </Modal>
     </div>
