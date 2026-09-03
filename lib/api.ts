@@ -641,7 +641,7 @@ export const staffLoginApi = {
 
 export const ticketScanApi = {
   scan: (eventId: number, data: ScanTicketReq) =>
-    staffApi<ScanTicketRes>(`${EVENT}/events/${eventId}/scan`, { method: "POST", body: { data } }),
+    staffApi<ScanTicketRes>(`${EVENT}/staff/events/${eventId}/scan`, { method: "POST", body: { data } }),
 };
 
 export const volunteerTaskApi = {
