@@ -73,6 +73,7 @@ export default function BookingDetailPage() {
   const withinOneDay = eventStartDate
     ? Date.now() + 24 * 60 * 60 * 1000 > new Date(eventStartDate).getTime()
     : false;
+  const isCheckedIn = !!booking?.checkedInAt;
 
   async function handleCancel() {
     if (!booking) return;
@@ -271,7 +272,11 @@ export default function BookingDetailPage() {
           {/* Cancel */}
           {(booking.status === "PENDING_PAYMENT" || booking.status === "CONFIRMED") && (
             <div style={{ marginTop: 16 }}>
-              {withinOneDay ? (
+              {isCheckedIn ? (
+                <p style={{ fontSize: 13, color: "var(--error)" }}>
+                  This ticket has already been checked in and cannot be cancelled.
+                </p>
+              ) : withinOneDay ? (
                 <p style={{ fontSize: 13, color: "var(--error)" }}>
                   Cancellation is not available within 24 hours of the event start time.
                 </p>
@@ -340,11 +345,19 @@ export default function BookingDetailPage() {
       </div>
 
       {/* Transfer */}
-      {booking.status === "CONFIRMED" && !withinOneDay && (
+      {booking.status === "CONFIRMED" && (
         <div className="card">
           <div className="card__header"><h3 style={{ fontSize: 15, fontWeight: 600 }}>Transfer Ticket</h3></div>
           <div className="card__body">
-            {!showTransferForm ? (
+            {isCheckedIn ? (
+              <p style={{ fontSize: 13, color: "var(--error)" }}>
+                This ticket has already been checked in and cannot be transferred.
+              </p>
+            ) : withinOneDay ? (
+              <p style={{ fontSize: 13, color: "var(--error)" }}>
+                Transfer is not available within 24 hours of the event start time.
+              </p>
+            ) : !showTransferForm ? (
               <div>
                 <p style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 12 }}>
                   Transfer this booking to someone else. The new holder's name will appear on the ticket and both of you will receive an email confirmation.

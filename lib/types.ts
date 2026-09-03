@@ -970,6 +970,7 @@ export interface BookingRes {
   createdDate: string;
   cancelledAt: string | null;
   cancelledReason: string | null;
+  checkedInAt: string | null;
   discountCode: string | null;
   discountAmount: number | null;
   items: BookingItemRes[];

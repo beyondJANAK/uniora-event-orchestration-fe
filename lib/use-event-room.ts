@@ -66,6 +66,14 @@ function iceServers(): RTCIceServer[] {
 // auth realm (which API/ticket pair to use) differs between organizer and staff.
 export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number) {
   const selfKey = `${role === "organizer" ? "ORGANIZER" : "STAFF"}:${selfRefId}`;
+  // `connect` below is memoized on [eventId, role] only, so its ws.onmessage closure can be
+  // bound to a stale `selfKey` computed on an early render (e.g. before staff identity/organizer
+  // user finishes async hydration, when selfRefId is still a 0 placeholder) - it isn't
+  // recreated just because selfKey changes on a later render. Reading selfKeyRef.current inside
+  // the closure instead keeps every check correct without forcing a WS reconnect on every
+  // identity update.
+  const selfKeyRef = useRef(selfKey);
+  useEffect(() => { selfKeyRef.current = selfKey; }, [selfKey]);
 
   // Chat state
   const [messages, setMessages] = useState<ChatMessageRes[]>([]);
@@ -184,9 +192,9 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
     }
     for (const p of participants) {
       const key = participantKey(p);
-      if (key === selfKey || peerConnectionsRef.current.has(key)) continue;
+      if (key === selfKeyRef.current || peerConnectionsRef.current.has(key)) continue;
       const pc = createPeerConnection(key, p);
-      if (selfKey < key) {
+      if (selfKeyRef.current < key) {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         sendSignal(p, "OFFER", { sdp: offer.sdp, sdpType: offer.type });
@@ -304,7 +312,7 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
               // history load) can otherwise deliver the same broadcast twice and render it twice.
               setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
               const fromKey = `${incoming.senderType}:${incoming.senderRefId}`;
-              if (incoming.senderType !== "SYSTEM" && fromKey !== selfKey) {
+              if (incoming.senderType !== "SYSTEM" && fromKey !== selfKeyRef.current) {
                 setIncomingMessage(incoming);
               }
               break;
@@ -342,7 +350,7 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
               break;
             case "PTT_END": {
               const key = participantKey(envelope.payload as CallParticipantRes);
-              if (key === selfKey && talkingRef.current) {
+              if (key === selfKeyRef.current && talkingRef.current) {
                 // Server-side release (e.g. after a disconnect/reconnect blip) - reflect it locally.
                 localStreamRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
                 talkingRef.current = false;
