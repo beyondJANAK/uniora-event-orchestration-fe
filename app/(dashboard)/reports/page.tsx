@@ -251,15 +251,17 @@ function CategoryBreakdownChart({ data }: { data: CategoryBreakdownRes[] }) {
     }];
   }
   const colorFor = (i: number) => i < CATEGORICAL_COLORS.length ? CATEGORICAL_COLORS[i] : OTHER_COLOR;
-  const maxVal = Math.max(...capped.map((c) => c.revenue), 1);
-  const W = 680, H = 200, barGap = 14;
+  // 15% headroom (matches RevenueTrendChart) so the tallest bar's value label never crowds the
+  // top edge of the viewBox, plus an explicit MT top margin reserved in the height calc itself.
+  const maxVal = Math.max(...capped.map((c) => c.revenue), 1) * 1.15;
+  const W = 680, H = 200, MT = 20, barGap = 14;
   const barW = (W - barGap * (capped.length + 1)) / capped.length;
 
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", overflow: "visible" }}>
         {capped.map((c, i) => {
-          const h = (c.revenue / maxVal) * (H - 30);
+          const h = (c.revenue / maxVal) * (H - 22 - MT);
           const xPos = barGap + i * (barW + barGap);
           return (
             <g key={c.categoryName}>

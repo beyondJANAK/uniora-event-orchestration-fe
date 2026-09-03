@@ -1,9 +1,10 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getStaffIdentity } from "@/lib/api";
 import { useEventRoom } from "@/lib/use-event-room";
+import { useToast } from "@/components/toast";
 import ChatPanel from "@/components/chat-panel";
 import VoicePanel from "@/components/voice-panel";
 import Icon from "@/components/icon";
@@ -11,6 +12,7 @@ import type { ChatMessageRes } from "@/lib/types";
 
 function StaffChatPageInner() {
   const router = useRouter();
+  const { toast } = useToast();
   const searchParams = useSearchParams();
   const eventId = Number(searchParams.get("eventId"));
   const eventTitle = searchParams.get("eventTitle") || "Event";
@@ -27,11 +29,21 @@ function StaffChatPageInner() {
   }, [eventId, router]);
 
   const room = useEventRoom(eventId, "staff", identity?.staffIdentityId ?? 0);
-  const { messages, connected, loadingHistory, sendMessage, loadOlder, markRead } = room;
+  const { messages, connected, loadingHistory, sendMessage, loadOlder, markRead, editMessage, deleteMessage, toggleReaction, seenUpToId, incomingMessage, selfKey } = room;
+  const lastNotifiedId = useRef<number | null>(null);
 
   useEffect(() => {
     markRead();
   }, [messages.length, markRead]);
+
+  useEffect(() => {
+    if (!incomingMessage || incomingMessage.id === lastNotifiedId.current) return;
+    lastNotifiedId.current = incomingMessage.id;
+    const preview = incomingMessage.content || (incomingMessage.attachmentName ? `Sent ${incomingMessage.attachmentName}` : "New message");
+    toast(`${incomingMessage.senderName}: ${preview}`, "info", () => {
+      document.getElementById("team-chat-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [incomingMessage, toast]);
 
   const isMine = useCallback(
     (m: ChatMessageRes) => m.senderType === "STAFF" && m.senderRefId === identity?.staffIdentityId,
@@ -65,8 +77,13 @@ function StaffChatPageInner() {
         connected={connected}
         loading={loadingHistory}
         isMine={isMine}
+        selfKey={selfKey}
+        seenUpToId={seenUpToId}
         onSend={sendMessage}
         onLoadOlder={loadOlder}
+        onEdit={editMessage}
+        onDelete={deleteMessage}
+        onReact={toggleReaction}
       />
     </div>
   );

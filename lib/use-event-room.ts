@@ -2,13 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chatApi, chatWsUrl } from "./api";
-import type { ChatMessageRes, CallParticipantRes } from "./types";
+import type { ChatMessageRes, CallParticipantRes, ChatReactionRes } from "./types";
 
 type ChatRole = "organizer" | "staff";
 
 interface WsEnvelope {
-  type: "CHAT_MESSAGE" | "SYSTEM" | "ERROR" | "CALL_JOIN" | "CALL_LEAVE" | "CALL_SIGNAL" | "PTT_START" | "PTT_END" | "PRESENCE";
+  type: "CHAT_MESSAGE" | "SYSTEM" | "ERROR" | "CALL_JOIN" | "CALL_LEAVE" | "CALL_SIGNAL" | "PTT_START" | "PTT_END" | "PRESENCE"
+    | "MESSAGE_EDIT" | "MESSAGE_EDITED" | "MESSAGE_DELETE" | "MESSAGE_DELETED" | "REACTION_TOGGLE" | "REACTION_UPDATED" | "SEEN_UPDATE";
   payload: unknown;
+}
+
+interface MessageAttachment {
+  id: number;
+  name: string;
+  type: string;
+  size: number;
+}
+
+interface SendMessageOpts {
+  replyToId?: number;
+  attachment?: MessageAttachment;
 }
 
 interface CallSignalPayload {
@@ -58,6 +71,11 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
   const [messages, setMessages] = useState<ChatMessageRes[]>([]);
   const [connected, setConnected] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [seenUpToId, setSeenUpToId] = useState(0);
+  // Bumped to a new message object on every inbound message from someone else - consumers
+  // (chat-tab.tsx / staff chat page) watch this to pop a "new message" toast without the hook
+  // itself depending on toast/router.
+  const [incomingMessage, setIncomingMessage] = useState<ChatMessageRes | null>(null);
 
   // Voice state
   const [inCall, setInCall] = useState(false);
@@ -98,6 +116,9 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
     } finally {
       setLoadingHistory(false);
     }
+    (role === "organizer" ? chatApi.getSeen(eventId) : chatApi.getStaffSeen(eventId))
+      .then((res) => setSeenUpToId(res.data.seenUpToId))
+      .catch(() => {});
   }, [eventId, role]);
 
   const loadOlder = useCallback(async () => {
@@ -277,9 +298,39 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
         try {
           const envelope: WsEnvelope = JSON.parse(evt.data);
           switch (envelope.type) {
-            case "CHAT_MESSAGE":
-              setMessages((prev) => [...prev, envelope.payload as ChatMessageRes]);
+            case "CHAT_MESSAGE": {
+              const incoming = envelope.payload as ChatMessageRes;
+              // Dedupe by id - a dev-mode double-mount (or a reconnect racing the initial
+              // history load) can otherwise deliver the same broadcast twice and render it twice.
+              setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
+              const fromKey = `${incoming.senderType}:${incoming.senderRefId}`;
+              if (incoming.senderType !== "SYSTEM" && fromKey !== selfKey) {
+                setIncomingMessage(incoming);
+              }
               break;
+            }
+            case "MESSAGE_EDITED": {
+              const edited = envelope.payload as ChatMessageRes;
+              setMessages((prev) => prev.map((m) => (m.id === edited.id ? edited : m)));
+              break;
+            }
+            case "MESSAGE_DELETED": {
+              const { id } = envelope.payload as { id: number };
+              setMessages((prev) => prev.map((m) => (m.id === id
+                ? { ...m, deleted: true, content: "", attachmentId: null, attachmentName: null, attachmentType: null, attachmentSize: null }
+                : m)));
+              break;
+            }
+            case "REACTION_UPDATED": {
+              const { messageId, reactions } = envelope.payload as { messageId: number; reactions: ChatReactionRes[] };
+              setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+              break;
+            }
+            case "SEEN_UPDATE": {
+              const { seenUpToId: upTo } = envelope.payload as { seenUpToId: number };
+              setSeenUpToId(upTo);
+              break;
+            }
             case "PRESENCE": {
               const list = envelope.payload as CallParticipantRes[];
               setCallParticipants(list);
@@ -348,15 +399,36 @@ export function useEventRoom(eventId: number, role: ChatRole, selfRefId: number)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, role]);
 
-  const sendMessage = useCallback((content: string) => {
+  const sendMessage = useCallback((content: string, opts?: SendMessageOpts) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    ws.send(JSON.stringify({ type: "CHAT_MESSAGE", payload: { content } }));
+    const payload: Record<string, unknown> = { content };
+    if (opts?.replyToId != null) payload.replyToId = opts.replyToId;
+    if (opts?.attachment) {
+      payload.attachmentId = opts.attachment.id;
+      payload.attachmentName = opts.attachment.name;
+      payload.attachmentType = opts.attachment.type;
+      payload.attachmentSize = opts.attachment.size;
+    }
+    ws.send(JSON.stringify({ type: "CHAT_MESSAGE", payload }));
     return true;
+  }, []);
+
+  const editMessage = useCallback((messageId: number, content: string) => {
+    send({ type: "MESSAGE_EDIT", payload: { messageId, content } });
+  }, []);
+
+  const deleteMessage = useCallback((messageId: number) => {
+    send({ type: "MESSAGE_DELETE", payload: { messageId } });
+  }, []);
+
+  const toggleReaction = useCallback((messageId: number, emoji: string) => {
+    send({ type: "REACTION_TOGGLE", payload: { messageId, emoji } });
   }, []);
 
   return {
     messages, connected, loadingHistory, sendMessage, loadOlder, markRead,
+    editMessage, deleteMessage, toggleReaction, seenUpToId, incomingMessage,
     inCall, callParticipants, speakingKey, talking, micError, selfKey,
     joinCall, leaveCall, startTalking, stopTalking,
   };

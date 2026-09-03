@@ -1373,6 +1373,12 @@ export interface AuditLogHistoryFilterReq {
 
 export type ChatSenderType = "ORGANIZER" | "STAFF" | "SYSTEM";
 
+export interface ChatReactionRes {
+  emoji: string;
+  count: number;
+  reactorKeys: string[];
+}
+
 export interface ChatMessageRes {
   id: number;
   eventId: number;
@@ -1381,6 +1387,16 @@ export interface ChatMessageRes {
   senderName: string;
   content: string;
   createdDate: string;
+  replyToId?: number | null;
+  replyToSenderName?: string | null;
+  replyToContent?: string | null;
+  attachmentId?: number | null;
+  attachmentName?: string | null;
+  attachmentType?: string | null;
+  attachmentSize?: number | null;
+  edited?: boolean;
+  deleted?: boolean;
+  reactions?: ChatReactionRes[];
 }
 
 export interface ChatHistoryReq {
@@ -1391,6 +1407,12 @@ export interface ChatHistoryReq {
 export interface ChatUnreadRes {
   eventId: number;
   unreadCount: number;
+}
+
+// seenUpToId is "seen by everyone else" (not a per-viewer receipt) - see backend ChatSeenRes.
+export interface ChatSeenRes {
+  eventId: number;
+  seenUpToId: number;
 }
 
 // Voice channel (WebRTC signaling over the same WebSocket as chat - see lib/use-event-room.ts).

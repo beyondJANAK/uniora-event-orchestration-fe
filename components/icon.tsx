@@ -78,6 +78,8 @@ const d: Record<string, string> = {
   mountain: "M8 3l4 8 5-5 5 15H2L8 3z",
   store: "M3 9l1-6h16l1 6M3 9h18M3 9v12a1 1 0 001 1h5v-5h4v5h5a1 1 0 001-1V9",
   handshake: "M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3",
+  reply: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 015.5 5.5v0a5.5 5.5 0 01-5.5 5.5H11",
+  paperclip: "M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48",
 };
 
 export default function Icon({ name, size = 20, className = "", filled = false }: P) {

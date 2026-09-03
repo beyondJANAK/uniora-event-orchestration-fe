@@ -5,6 +5,7 @@ import { eventImageApi, storageApi } from "@/lib/api";
 import type { EventImageRes, ImageTypeType } from "@/lib/types";
 import { useToast } from "@/components/toast";
 import Icon from "@/components/icon";
+import Modal from "@/components/modal";
 
 export default function ImagesTab({ eventId }: { eventId: number }) {
   const { toast } = useToast();
@@ -14,6 +15,8 @@ export default function ImagesTab({ eventId }: { eventId: number }) {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingType, setPendingType] = useState<ImageTypeType>("GALLERY");
+  const [deleteTarget, setDeleteTarget] = useState<EventImageRes | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchImages = useCallback(async () => {
     setLoading(true);
@@ -52,13 +55,16 @@ export default function ImagesTab({ eventId }: { eventId: number }) {
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
-  async function handleDelete(img: EventImageRes) {
-    if (!window.confirm("Remove this image?")) return;
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await eventImageApi.delete(eventId, img.id);
+      await eventImageApi.delete(eventId, deleteTarget.id);
       toast("Image removed", "success");
+      setDeleteTarget(null);
       fetchImages();
     } catch (err) { toast(err instanceof Error ? err.message : "Failed", "error"); }
+    finally { setDeleting(false); }
   }
 
   async function move(index: number, dir: -1 | 1) {
@@ -113,7 +119,7 @@ export default function ImagesTab({ eventId }: { eventId: number }) {
                   <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
                     <button className="btn btn--outline btn--sm" onClick={() => move(i, -1)} disabled={i === 0} title="Move up"><Icon name="chevron-left" size={12} /></button>
                     <button className="btn btn--outline btn--sm" onClick={() => move(i, 1)} disabled={i === images.length - 1} title="Move down"><Icon name="chevron-right" size={12} /></button>
-                    <button className="btn btn--outline btn--sm" style={{ color: "var(--error)", marginLeft: "auto" }} onClick={() => handleDelete(img)} title="Delete"><Icon name="trash" size={12} /></button>
+                    <button className="btn btn--outline btn--sm" style={{ color: "var(--error)", marginLeft: "auto" }} onClick={() => setDeleteTarget(img)} title="Delete"><Icon name="trash" size={12} /></button>
                   </div>
                 </div>
               </div>
@@ -121,6 +127,14 @@ export default function ImagesTab({ eventId }: { eventId: number }) {
           </div>
         )}
       </div>
+
+      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete Image">
+        <div className="confirm-dialog__message">Are you sure you want to remove this image? This cannot be undone.</div>
+        <div className="confirm-dialog__actions">
+          <button className="btn btn--outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</button>
+          <button className={`btn btn--danger ${deleting ? "btn--loading" : ""}`} onClick={confirmDelete} disabled={deleting}>Delete</button>
+        </div>
+      </Modal>
     </div>
   );
 }

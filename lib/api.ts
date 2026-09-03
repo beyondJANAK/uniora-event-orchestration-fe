@@ -36,7 +36,7 @@ import type {
   CreateDiscountCodeReq, DiscountCodeRes,
   WaitlistEntryRes,
   AuditLogFilterReq, AuditLogHistoryFilterReq, AuditLogRes,
-  ChatMessageRes, ChatHistoryReq, ChatUnreadRes,
+  ChatMessageRes, ChatHistoryReq, ChatUnreadRes, ChatSeenRes,
 } from "./types";
 import { generateUuid } from "@/lib/uuid";
 
@@ -878,6 +878,8 @@ export const chatApi = {
     api<ChatUnreadRes>(`${EVENT}/events/${eventId}/room/unread-count`),
   markRead: (eventId: number) =>
     api<null>(`${EVENT}/events/${eventId}/room/read`, { method: "POST" }),
+  getSeen: (eventId: number) =>
+    api<ChatSeenRes>(`${EVENT}/events/${eventId}/room/seen`),
 
   getStaffTicket: (eventId: number) =>
     staffApi<string>(`${EVENT}/staff/events/${eventId}/room/ws-ticket`, { method: "POST" }),
@@ -887,6 +889,8 @@ export const chatApi = {
     staffApi<ChatUnreadRes>(`${EVENT}/staff/events/${eventId}/room/unread-count`),
   markStaffRead: (eventId: number) =>
     staffApi<null>(`${EVENT}/staff/events/${eventId}/room/read`, { method: "POST" }),
+  getStaffSeen: (eventId: number) =>
+    staffApi<ChatSeenRes>(`${EVENT}/staff/events/${eventId}/room/seen`),
 };
 
 // Builds the chat WebSocket URL. When BASE_URL is absolute (local dev, pointing straight at
@@ -898,6 +902,17 @@ export function chatWsUrl(eventId: number, ticket: string): string {
   const query = `?ticket=${encodeURIComponent(ticket)}`;
   if (/^https?:\/\//.test(BASE_URL)) {
     return `${BASE_URL.replace(/^http/, "ws")}/event/ws/rooms/${eventId}${query}`;
+  }
+  // Local dev (`next dev`, no Caddy in front): NEXT_PUBLIC_API_URL is the relative "/backend"
+  // Next.js rewrite prefix, but that rewrite only forwards plain HTTP - it doesn't proxy
+  // WebSocket upgrades, and there's no Caddy here to hit /event/ws/* the way production does.
+  // The gateway itself already routes /event/ws/** straight to the event service (Caddy is only
+  // a domain/TLS layer in front of it in prod), so connect to it directly instead - using the
+  // browser's own hostname (not a hardcoded "localhost") so this still works when the app is
+  // opened from another device on the LAN via DEVICE_IP.
+  const devWsGatewayPort = process.env.NEXT_PUBLIC_WS_GATEWAY_PORT;
+  if (devWsGatewayPort && typeof window !== "undefined") {
+    return `ws://${window.location.hostname}:${devWsGatewayPort}/event/ws/rooms/${eventId}${query}`;
   }
   const proto = typeof window !== "undefined" && window.location.protocol === "https:" ? "wss" : "ws";
   const host = typeof window !== "undefined" ? window.location.host : "";
