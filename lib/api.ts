@@ -379,6 +379,25 @@ export const notificationApi = {
     api<boolean>(`${NOTIF_ME}/read-all`, { method: "PATCH" }),
 };
 
+// Event staff (volunteer/gatekeeper/manager) have no auth-service account, so their in-app
+// notifications are scoped by their staff session token (email) instead of a userId - see
+// notification-service's StaffNotificationController.
+const NOTIF_STAFF = "/notification/api/v1/staff/notifications";
+
+export const staffNotificationApi = {
+  getMyNotifications: (filter: NotificationFilterReq = {}) =>
+    staffApi<PaginatedRes<NotificationLogRes>>(`${NOTIF_STAFF}/page`, {
+      method: "POST",
+      body: { data: { searchValue: filter.searchValue || "", type: filter.type || null, status: filter.status || null, page: filter.page || 1, size: filter.size || 10 } },
+    }),
+
+  markAsRead: (id: number) =>
+    staffApi<number>(`${NOTIF_STAFF}/read`, { method: "PATCH", body: { data: { id } } }),
+
+  markAllAsRead: () =>
+    staffApi<boolean>(`${NOTIF_STAFF}/read-all`, { method: "PATCH" }),
+};
+
 // ════════════════════════════════════════
 //  Storage API  (multipart/form-data — NOT wrapped in GlobalApiReq)
 // ════════════════════════════════════════
